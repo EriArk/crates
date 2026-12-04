@@ -21,6 +21,7 @@
 #include "button-wars/src/ButtonWarsRules.h"
 #include "tower-climber/src/TowerClimberRules.h"
 #include "territory-wars/src/TerritoryWarsRules.h"
+#include "marble-rush/src/MarbleRushRules.h"
 #include "VirtualPad.h"
 using namespace arcade;
 QQuickItem* item(QQuickItem* root,const QString& name){
@@ -34,7 +35,7 @@ private slots:
     void roundStartPreservesSnapshotSchema(){
         // Group map bookkeeping must not insert cells:null into legacy duels:
         // peers compare the seeded initial state exactly before starting.
-        for(int kind=0;kind<11;++kind){ArcadeGame game{Kind(kind)};auto keys=game.scene().keys();game.local();QCOMPARE(game.scene().keys(),keys);game.leave();}
+        for(int kind=0;kind<12;++kind){ArcadeGame game{Kind(kind)};auto keys=game.scene().keys();game.local();QCOMPARE(game.scene().keys(),keys);game.leave();}
     }
     void buttonWarsFalseStartsAndSignalTiming(){
         ButtonWarsRules early;early.reset(71);for(int i=0;i<60;++i)early.step();
@@ -56,6 +57,12 @@ private slots:
         game.tick=60;game.input(0,1);game.action(0,0);for(int i=0;i<6;++i)game.step();
         QCOMPARE(game.players[0].pos,QPoint(4,7));QCOMPARE(game.players[0].score,10);QVERIFY(game.validView(game.view()));
         auto invalid=game.view();auto cells=invalid["cells"].toArray();cells[0]=9;invalid["cells"]=cells;QVERIFY(!game.validView(invalid));
+    }
+    void marbleRushGateBoostAndStateValidation(){
+        MarbleRushRules game;game.reset(53);QVERIFY(game.validView(game.view()));QCOMPARE(game.gates.size(),5);
+        for(int i=0;i<60;++i)game.step();game.input(0,1);game.action(0,0);game.step();game.step();
+        QVERIFY(game.balls[0].vx>0);QVERIFY(game.balls[0].boost<24);QVERIFY(game.validView(game.view()));
+        auto invalid=game.view();auto players=invalid["players"].toArray();auto first=players[0].toObject();first["next"]=6;players[0]=first;invalid["players"]=players;QVERIFY(!game.validView(invalid));
     }
     void tanksOwnScrollingViewport(){
         ArcadeGame game{Kind::Tanks};QQmlApplicationEngine engine;engine.rootContext()->setContextProperty("game",&game);engine.load(QUrl("qrc:/ui/Main.qml"));
@@ -340,7 +347,7 @@ private slots:
     void uiAndLocalLifecycle_data(){
         QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
         QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;
-        QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;QTest::newRow("tower-climber")<<9;QTest::newRow("territory-wars")<<10;
+        QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;QTest::newRow("tower-climber")<<9;QTest::newRow("territory-wars")<<10;QTest::newRow("marble-rush")<<11;
     }
     void uiAndLocalLifecycle(){
         QFETCH(int,kind);QTemporaryDir directory;ArcadeGame game(Kind(kind),directory.filePath("missing.json"));

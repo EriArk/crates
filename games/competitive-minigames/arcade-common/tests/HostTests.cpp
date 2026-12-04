@@ -55,7 +55,7 @@ private slots:
         QCOMPARE(nodes[0]->game->scene()["winner"].toInt(),-1);for(auto& n:nodes)n->lobby.leave();
     }
     void matchLifecycle_data(){QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
-        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;QTest::newRow("tower-climber")<<9;QTest::newRow("territory-wars")<<10;}
+        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;QTest::newRow("tower-climber")<<9;QTest::newRow("territory-wars")<<10;QTest::newRow("marble-rush")<<11;}
     void matchLifecycle(){
         QFETCH(int,kind);const auto python=qEnvironmentVariable("TRAINEROS_TEST_RECORD_PYTHON");QVERIFY(!python.isEmpty());
         QTemporaryDir dir;QSettings::setDefaultFormat(QSettings::IniFormat);QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,dir.path());
@@ -112,6 +112,7 @@ private slots:
             if(kind==6){ga.control(0,0);gb.control(0,0);}
             connect(&drive,&QTimer::timeout,&gb,[&]{
                 if(gb.phase()!="play")return;
+                if(kind==11){auto steer=[](ArcadeGame& client,int seat){const auto scene=client.scene();const auto gates=scene["gates"].toList();const auto ball=scene["players"].toList()[seat].toMap();const int index=ball["next"].toInt();if(index>=gates.size())return;const auto target= gates[index].toMap();const int dx=target["x"].toInt()*10-ball["x"].toInt(),dy=target["y"].toInt()*10-ball["y"].toInt();client.control(0,qAbs(dx)>qAbs(dy)?(dx>0?1:3):(dy>0?2:0));if(ball["cooldown"].toInt()==0)client.action(0,0);};steer(ga,0);steer(gb,1);return;}
                 if(kind==10){auto expand=[](ArcadeGame& client,int seat){
                     const auto scene=client.scene();const auto players=scene["players"].toList();const auto cells=scene["cells"].toList();const auto player=players[seat].toMap();
                     const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0},x=player["x"].toInt(),y=player["y"].toInt();int best=-1000,direction=player["face"].toInt();
