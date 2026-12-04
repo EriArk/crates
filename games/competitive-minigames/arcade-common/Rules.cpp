@@ -12,6 +12,7 @@
 #include "../tower-climber/src/TowerClimberRules.h"
 #include "../territory-wars/src/TerritoryWarsRules.h"
 #include "../marble-rush/src/MarbleRushRules.h"
+#include "../arrow-arena/src/ArrowArenaRules.h"
 namespace arcade {
 Identity identity(Kind kind) {
     switch(kind){
@@ -27,6 +28,7 @@ Identity identity(Kind kind) {
     case Kind::TowerClimber:return {"tower-climber","Tower Climber","One more ledge. Then the summit.","Steer left and right. Jump from each platform and reach the 1,550-unit summit.\nA fall returns you to your last platform.",kind,"Jump",{}};
     case Kind::TerritoryWars:return {"territory-wars","Territory Wars","Take the open tile. Hold the route.","Move through neutral tiles to claim them. Rival ground and stone blocks stop you.\nDash moves two cells; first to 80 tiles wins.",kind,"Dash",{}};
     case Kind::MarbleRush:return {"marble-rush","Marble Rush","Roll clean. Catch the next gate.","Steer through five numbered gates and avoid the bumpers. Boost gives a short speed burst.\nFirst through the course wins; after 90 seconds, gate progress breaks the tie.",kind,"Boost",{}};
+    case Kind::ArrowArena:return {"arrow-arena","Arrow Arena","Read the wind. Find your arc.","Up and Down tune your angle; Fire sends an arrow. Wind shifts during the duel.\nFirst to three hits wins; a two-minute limit can end in a draw.",kind,"Fire",{}};
     }return {};
 }
 std::unique_ptr<Rules> makeRules(Kind kind) {
@@ -42,6 +44,7 @@ std::unique_ptr<Rules> makeRules(Kind kind) {
     if(kind==Kind::TowerClimber)return std::make_unique<TowerClimberRules>();
     if(kind==Kind::TerritoryWars)return std::make_unique<TerritoryWarsRules>();
     if(kind==Kind::MarbleRush)return std::make_unique<MarbleRushRules>();
+    if(kind==Kind::ArrowArena)return std::make_unique<ArrowArenaRules>();
     return std::make_unique<TanksRules>();
 }
 }

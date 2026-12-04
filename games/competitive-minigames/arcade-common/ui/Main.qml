@@ -133,7 +133,7 @@ Window {
         model:2
         PlayerCard {
             required property int index
-            readonly property var sizes:({"pong":[960,540],"snake-arena":[600,425],"light-cycles":[700,475],"falling-blocks":[720,400],"minesweeper-race":[760,400],"chain-reaction":[720,400],"mini-racing":[960,480],"tanks":[960,540],"button-wars":[960,540],"tower-climber":[960,540],"territory-wars":[960,540],"marble-rush":[960,540]})
+            readonly property var sizes:({"pong":[960,540],"snake-arena":[600,425],"light-cycles":[700,475],"falling-blocks":[720,400],"minesweeper-race":[760,400],"chain-reaction":[720,400],"mini-racing":[960,480],"tanks":[960,540],"button-wars":[960,540],"tower-climber":[960,540],"territory-wars":[960,540],"marble-rush":[960,540],"arrow-arena":[960,540]})
             readonly property var raster:sizes[game.slug]
             readonly property real zoom:Math.min(stage.width/raster[0],stage.height/raster[1])
             readonly property bool trail:game.slug==="snake-arena"||game.slug==="light-cycles"
