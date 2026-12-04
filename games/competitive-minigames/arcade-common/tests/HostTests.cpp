@@ -55,7 +55,7 @@ private slots:
         QCOMPARE(nodes[0]->game->scene()["winner"].toInt(),-1);for(auto& n:nodes)n->lobby.leave();
     }
     void matchLifecycle_data(){QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
-        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;}
+        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;}
     void matchLifecycle(){
         QFETCH(int,kind);const auto python=qEnvironmentVariable("TRAINEROS_TEST_RECORD_PYTHON");QVERIFY(!python.isEmpty());
         QTemporaryDir dir;QSettings::setDefaultFormat(QSettings::IniFormat);QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,dir.path());
