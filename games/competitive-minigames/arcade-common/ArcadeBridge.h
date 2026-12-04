@@ -24,6 +24,7 @@ public:
     bool registered() const{return registered_;}
     QString channel() const{return channel_;}
 signals:
+    void lobbyOpened();
     void status(QString text);
     void ready(bool host);
     void groupReady(QJsonObject session);

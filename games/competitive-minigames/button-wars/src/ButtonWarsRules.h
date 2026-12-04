@@ -10,6 +10,7 @@ public:
     std::array<int,2> scores{0,0},reaction{ -1,-1 },falseStarts{0,0};
     quint32 seed=1;
     int botDelay=12;
+    QString outcome;
     void reset(quint32 value) override;
     void input(int,int) override {}
     void action(int player,int action) override;

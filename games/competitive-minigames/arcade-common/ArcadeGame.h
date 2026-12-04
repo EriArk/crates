@@ -20,6 +20,7 @@ class ArcadeGame final : public QObject {
     Q_PROPERTY(QVariantMap scene READ scene NOTIFY changed)
     Q_PROPERTY(bool online READ online NOTIFY changed)
     Q_PROPERTY(bool couch READ couch NOTIFY changed)
+    Q_PROPERTY(bool lobbyAvailable READ lobbyAvailable NOTIFY changed)
     Q_PROPERTY(bool voted READ voted NOTIFY changed)
     Q_PROPERTY(int seat READ seat NOTIFY changed)
     Q_PROPERTY(QString result READ result NOTIFY changed)
@@ -41,6 +42,8 @@ public:
     int seat() const{return seat_;}
     QString result() const;
     Q_INVOKABLE void local(bool couch=false);
+    bool lobbyAvailable() const { return bridge_.registered() && phase_ == "menu"; }
+    Q_INVOKABLE void openLobby() { if (lobbyAvailable()) bridge_.openLobby(); }
     void attach();
     QObject* avatars(){return &avatars_;}
     Q_INVOKABLE void leave();
@@ -52,6 +55,7 @@ public:
     Q_INVOKABLE void control(int localPlayer,int direction);
     Q_INVOKABLE void action(int localPlayer,int action);
 signals:
+    void lobbyOpened();
     void changed();
 private:
     arcade::Identity identity_;
@@ -61,7 +65,7 @@ private:
     QTimer clock_,deadline_,watchdog_;
     QElapsedTimer received_;
     QJsonObject view_;
-    QString phase_="menu",status_="Play offline, or meet your friend in TrainerOS Lobby.",sync_;
+    QString phase_="menu",status_="Play offline, or meet your friend in OctoFox OS Lobby.",sync_;
     bool online_=false,couch_=false,host_=false,localVote_=false,peerVote_=false;
     int seat_=0,round_=0,inputSeq_=0,peerSeq_=0,lastInput_=-1;
     QStringList members_;

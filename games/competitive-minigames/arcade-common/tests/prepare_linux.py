@@ -6,7 +6,7 @@ import argparse,subprocess,tarfile,shlex
 p=argparse.ArgumentParser();p.add_argument('--host',required=True);p.add_argument('--remote',required=True);p.add_argument('--installer-source',type=Path,required=True);a=p.parse_args()
 if not a.remote.startswith('/tmp/crates-') or any(c not in '/-_.0123456789abcdefghijklmnopqrstuvwxyz' for c in a.remote):p.error('Use a dedicated /tmp/crates-* directory')
 base=Path(__file__).resolve().parents[2];root=base.parents[1];out=root/'build/polish-linux';out.mkdir(parents=True,exist_ok=True)
-games=('pong','snake-arena','light-cycles','falling-blocks','minesweeper-race','chain-reaction','mini-racing','tanks')
+games=('pong','snake-arena','light-cycles','falling-blocks','minesweeper-race','chain-reaction','mini-racing','tanks','button-wars')
 def ssh(command):subprocess.run(['ssh','-o','BatchMode=yes',a.host,command],check=True)
 archive=out/'source.tar.gz'
 with tarfile.open(archive,'w:gz') as tar:

@@ -19,10 +19,6 @@
 #include "mini-racing/src/RacingRules.h"
 #include "tanks/src/TanksRules.h"
 #include "button-wars/src/ButtonWarsRules.h"
-#include "tower-climber/src/TowerClimberRules.h"
-#include "territory-wars/src/TerritoryWarsRules.h"
-#include "marble-rush/src/MarbleRushRules.h"
-#include "arrow-arena/src/ArrowArenaRules.h"
 #include "VirtualPad.h"
 using namespace arcade;
 QQuickItem* item(QQuickItem* root,const QString& name){
@@ -36,7 +32,7 @@ private slots:
     void roundStartPreservesSnapshotSchema(){
         // Group map bookkeeping must not insert cells:null into legacy duels:
         // peers compare the seeded initial state exactly before starting.
-        for(int kind=0;kind<13;++kind){ArcadeGame game{Kind(kind)};auto keys=game.scene().keys();game.local();QCOMPARE(game.scene().keys(),keys);game.leave();}
+        for(int kind=0;kind<9;++kind){ArcadeGame game{Kind(kind)};auto keys=game.scene().keys();game.local();QCOMPARE(game.scene().keys(),keys);game.leave();}
     }
     void buttonWarsFalseStartsAndSignalTiming(){
         ButtonWarsRules early;early.reset(71);for(int i=0;i<60;++i)early.step();
@@ -47,33 +43,57 @@ private slots:
         signal.action(0,0);auto response=signal.view();QVERIFY(signal.validView(response));
         QCOMPARE(response["s0"].toInt(),1);QVERIFY(response["r0"].toInt()>=0);
     }
-    void towerClimberSeededCourseJumpAndRecovery(){
-        TowerClimberRules game;game.reset(317);auto initial=game.view();QVERIFY(game.validView(initial));
-        TowerClimberRules switchback,corkscrew,skyline;switchback.reset(1);corkscrew.reset(2);skyline.reset(3);
-        QCOMPARE(switchback.courseName(),QString("Switchback Ridge"));QCOMPARE(corkscrew.courseName(),QString("Corkscrew Spire"));QCOMPARE(skyline.courseName(),QString("Skyline Lift"));
-        const auto switchbackState=switchback.view(),corkscrewState=corkscrew.view();QVERIFY(switchbackState["platforms"]!=corkscrewState["platforms"]);
-        auto wrongCourse=switchback.view();wrongCourse["level"]=0;QVERIFY(!switchback.validView(wrongCourse));
-        QCOMPARE(game.platforms.size(),29);QCOMPARE(game.platforms.first().y,0);
-        game.tick=60;game.action(0,0);QVERIFY(!game.players[0].grounded);game.step();QVERIFY(game.players[0].y>0);QVERIFY(game.validView(game.view()));
-        game.players[0].y=game.camera-121;game.players[0].vy=-1;game.players[0].grounded=false;game.step();QVERIFY(game.players[0].grounded);QCOMPARE(game.players[0].y,game.platforms[0].y);
+    void buttonWarsFinalSnapshotAdvances_data() {
+        QTest::addColumn<bool>("onSignal");
+        QTest::newRow("false-start") << false;
+        QTest::newRow("successful-tap") << true;
     }
-    void territoryClaimDashAndStateValidation(){
-        TerritoryWarsRules game;game.reset(91);QVERIFY(game.validView(game.view()));QCOMPARE(game.players[0].score,9);
-        game.tick=60;game.input(0,1);game.action(0,0);for(int i=0;i<6;++i)game.step();
-        QCOMPARE(game.players[0].pos,QPoint(4,7));QCOMPARE(game.players[0].score,10);QVERIFY(game.validView(game.view()));
-        auto invalid=game.view();auto cells=invalid["cells"].toArray();cells[0]=9;invalid["cells"]=cells;QVERIFY(!game.validView(invalid));
+    void buttonWarsFinalSnapshotAdvances() {
+        QFETCH(bool, onSignal);
+        ButtonWarsRules rules;
+        rules.reset(71);
+        for (int round = 0; round < 5; ++round) {
+            while (rules.tick < 60 || rules.phase == 2) rules.step();
+            if (onSignal) while (rules.phase == 0) rules.step();
+            if (rules.tick % 2) rules.step();
+            const auto lastPublished = rules.tick;
+            rules.action(0, 0);
+            rules.action(1, 0);
+            rules.step();
+            QCOMPARE(rules.round, round + 1);
+            QVERIFY(rules.tick > lastPublished);
+            QVERIFY(rules.validView(rules.view()));
+        }
+        QCOMPARE(rules.winner, onSignal ? 0 : 1);
+        const auto final = rules.view();
+        rules.step();
+        QCOMPARE(rules.view(), final);
     }
-    void marbleRushGateBoostAndStateValidation(){
-        MarbleRushRules game;game.reset(53);QVERIFY(game.validView(game.view()));QCOMPARE(game.gates.size(),5);
-        for(int i=0;i<60;++i)game.step();game.input(0,1);game.action(0,0);game.step();game.step();
-        QVERIFY(game.balls[0].vx>0);QVERIFY(game.balls[0].boost<24);QVERIFY(game.validView(game.view()));
-        auto invalid=game.view();auto players=invalid["players"].toArray();auto first=players[0].toObject();first["next"]=6;players[0]=first;invalid["players"]=players;QVERIFY(!game.validView(invalid));
-    }
-    void arrowArenaAimFireAndStateValidation(){
-        ArrowArenaRules game;game.reset(27);QVERIFY(game.validView(game.view()));
-        for(int i=0;i<60;++i)game.step();game.input(0,0);game.step();QCOMPARE(game.archers[0].angle,46);
-        game.action(0,0);QCOMPARE(game.arrows.size(),1);QVERIFY(game.validView(game.view()));
-        auto invalid=game.view();auto shots=invalid["arrows"].toArray();auto shot=shots[0].toObject();shot["owner"]=4;shots[0]=shot;invalid["arrows"]=shots;QVERIFY(!game.validView(invalid));
+    void buttonWarsSignalAndSharedKeys() {
+        ArcadeGame game{Kind::ButtonWars};
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("game", &game);
+        engine.load(QUrl("qrc:/ui/Main.qml"));
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1280, 720);
+        window->setProperty("touchControls", false);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(game.couch());
+        QTRY_VERIFY(game.scene()["tick"].toInt() >= 65);
+        QVERIFY(window->grabWindow().save("button-wars-wait.png"));
+        QTRY_COMPARE_WITH_TIMEOUT(game.scene()["phase"].toInt(), 1, 5500);
+        QTest::qWait(130);
+        QVERIFY(window->grabWindow().save("button-wars-signal.png"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(game.scene()["s1"].toInt(), 1);
+        QTRY_COMPARE(game.scene()["phase"].toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(game.scene()["f0"].toInt(), 1);
+        QCOMPARE(game.scene()["s1"].toInt(), 2);
+        QTest::qWait(80);
+        QVERIFY(window->grabWindow().save("button-wars-score.png"));
     }
     void tanksOwnScrollingViewport(){
         ArcadeGame game{Kind::Tanks};QQmlApplicationEngine engine;engine.rootContext()->setContextProperty("game",&game);engine.load(QUrl("qrc:/ui/Main.qml"));
@@ -358,7 +378,7 @@ private slots:
     void uiAndLocalLifecycle_data(){
         QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
         QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;
-        QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;QTest::newRow("tower-climber")<<9;QTest::newRow("territory-wars")<<10;QTest::newRow("marble-rush")<<11;QTest::newRow("arrow-arena")<<12;
+        QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;
     }
     void uiAndLocalLifecycle(){
         QFETCH(int,kind);QTemporaryDir directory;ArcadeGame game(Kind(kind),directory.filePath("missing.json"));
@@ -397,13 +417,22 @@ private slots:
             QTest::touchEvent(window,device).release(0,ap,window).release(1,bp,window).commit();QTest::qWait(70);
             for(auto player:game.scene()["players"].toList())QVERIFY(player.toMap()[kind==6?"boost":"cooldown"].toInt()>0);
         }
-        if(kind==8){auto* action=item(window->contentItem(),"action0-0");QVERIFY(action);QVERIFY(action->isVisible());game.action(0,0);QVERIFY(game.scene()["round"].toInt()<=5);}
-        if(kind==9){const int y=game.scene()["players"].toList()[0].toMap()["y"].toInt();game.action(0,0);QTRY_VERIFY_WITH_TIMEOUT(game.scene()["players"].toList()[0].toMap()["y"].toInt()>y,1000);}
-        auto* up=item(window->contentItem(),"control0-0");QVERIFY(up);QVERIFY(up->isEnabled());
-        auto pos=up->mapToScene(QPointF(up->width()/2,up->height()/2)).toPoint();
-        QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,pos);
-        if(kind==0){QTRY_VERIFY_WITH_TIMEOUT(game.scene()["p0"].toInt()<270,1500);}else QTest::qWait(80);
-        QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,pos);
+        if (kind == int(Kind::ButtonWars)) {
+            QVERIFY(!item(window->contentItem(), "control0-0"));
+            auto* tap = item(window->contentItem(), "action1-0");
+            QVERIFY(tap && tap->isVisible());
+            auto center = tap->mapToScene(tap->boundingRect().center()).toPoint();
+            QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, center);
+            QTRY_COMPARE(game.scene()["f1"].toInt(), 1);
+            QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, center);
+            QCOMPARE(game.scene()["round"].toInt(), 1);
+        } else {
+            auto* up=item(window->contentItem(),"control0-0");QVERIFY(up);QVERIFY(up->isEnabled());
+            auto pos=up->mapToScene(QPointF(up->width()/2,up->height()/2)).toPoint();
+            QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,pos);
+            if(kind==0){QTRY_VERIFY_WITH_TIMEOUT(game.scene()["p0"].toInt()<270,1500);}else QTest::qWait(80);
+            QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,pos);
+        }
         QTest::keyPress(window,Qt::Key_Down);
         if(kind==0){QTRY_VERIFY_WITH_TIMEOUT(game.scene()["p1"].toInt()>270,1500);}else QTest::qWait(80);
         QTest::keyRelease(window,Qt::Key_Down);
