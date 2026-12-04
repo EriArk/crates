@@ -55,7 +55,7 @@ private slots:
         QCOMPARE(nodes[0]->game->scene()["winner"].toInt(),-1);for(auto& n:nodes)n->lobby.leave();
     }
     void matchLifecycle_data(){QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
-        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;}
+        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;QTest::newRow("tower-climber")<<9;}
     void matchLifecycle(){
         QFETCH(int,kind);const auto python=qEnvironmentVariable("TRAINEROS_TEST_RECORD_PYTHON");QVERIFY(!python.isEmpty());
         QTemporaryDir dir;QSettings::setDefaultFormat(QSettings::IniFormat);QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,dir.path());
@@ -112,6 +112,12 @@ private slots:
             if(kind==6){ga.control(0,0);gb.control(0,0);}
             connect(&drive,&QTimer::timeout,&gb,[&]{
                 if(gb.phase()!="play")return;
+                if(kind==9){auto steer=[](ArcadeGame& client,int seat){
+                    const auto scene=client.scene();const auto players=scene["players"].toList();const auto floors=scene["platforms"].toList();
+                    const auto player=players[seat].toMap();const int target=qMin(player["checkpoint"].toInt()+1,int(floors.size())-1);
+                    const int delta=floors[target].toMap()["x"].toInt()-player["x"].toInt();
+                    client.control(0,qAbs(delta)<18?-1:(delta>0?1:3));if(player["grounded"].toBool()&&qAbs(delta)<125)client.action(0,0);
+                };steer(ga,0);steer(gb,1);return;}
                 if(kind==7){
                     auto guest=gb.scene()["players"].toList()[1].toMap();int x=guest["x"].toInt(),y=guest["y"].toInt();
                     int hostX=ga.scene()["players"].toList()[0].toMap()["x"].toInt();
