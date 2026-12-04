@@ -53,6 +53,9 @@ record = dict(id=a.game, title=titles[a.game], kind='game', version=a.version,
               compatibilityNote='Prepared on Windows/Linux x86_64. ARM64, handheld performance, physical input and live pairing await the main workflow.',
               notes='Bot practice, local players, Lobby-first matches and shared avatar portraits. Optional Qt Quick 3D for portraits; Qt Quick, Network and SDL2 for play.',
               url=f'https://github.com/EriArk/crates/releases/download/{a.game}-v{a.version}/{name}')
+if a.game == 'button-wars':
+    record['compatibilityNote'] = f'Experimental Linux {arch} build. Online reaction times include network delay.'
+    record['notes'] = 'Five-round reaction duel. Play with a bot, share a device, or invite a friend from Lobby. Both players need matching versions.'
 try:
     if not subprocess.check_output(['git','-C',str(base),'status','--porcelain','--','.'], text=True).strip():
         record['revision'] = subprocess.check_output(['git','-C',str(base),'rev-parse','HEAD'], text=True).strip()
