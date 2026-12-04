@@ -110,6 +110,11 @@ private slots:
             opener.openLobby();
             QTRY_COMPARE(returned.count(), 1);
         }
+        if (kind == int(Kind::ButtonWars)) {
+            QJsonObject activityState;
+            QTRY_VERIFY(an.request("art.abysstail.button-wars", "activity.get", {}, activityState).isEmpty()
+                        && !activityState["registered"].toBool());
+        }
         QVERIFY(launch());QTRY_COMPARE_WITH_TIMEOUT(ga.phase(),"play",30000);QTRY_COMPARE(gb.phase(),"play");
         QCOMPARE(launches,2);QCOMPARE(openedA.count(),kind == int(Kind::ButtonWars) ? 1 : 0);QCOMPARE(openedB.count(),0);
         QCOMPARE(ga.seat(),0);QCOMPARE(gb.seat(),1);
