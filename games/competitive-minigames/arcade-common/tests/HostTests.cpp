@@ -5,6 +5,7 @@
 #include "platform/sdk/PlatformHost.h"
 #include "platform/sdk/SdkNetwork.h"
 #include "features/device/ControlsDashboard.h"
+#include "features/crates/CratesInstaller.h"
 #include "features/trainer/AvatarAssets.h"
 #include "ArcadeGame.h"
 #include "tanks/src/TanksRules.h"
@@ -78,7 +79,17 @@ private slots:
         QVERIFY(a.create("private"));QVERIFY(a.invite("2"));b.answer(true);
         ArcadeGame ga(Kind(kind),ae),gb(Kind(kind),be);
         const auto slug=identity(Kind(kind)).id;
-        const QVariantList installed{QVariantMap{{"app","art.abysstail."+slug},{"title",slug},{"protocol",identity(Kind(kind)).id+((Kind(kind)==Kind::Racing||Kind(kind)==Kind::Tanks)?".3":".2")},{"seats",kind==7?16:2},{"local","crates:"+slug}}};
+        QVariantList installed{QVariantMap{{"app","art.abysstail."+slug},{"title",slug},{"protocol",identity(Kind(kind)).protocol()},{"seats",kind==7?16:2},{"local","crates:"+slug}}};
+        CratesInstaller inventory;
+        if (kind == int(Kind::ButtonWars)) {
+            const auto root = qEnvironmentVariable("BUTTON_WARS_TEST_STORE");
+            if (!root.isEmpty()) {
+                inventory.configure({}, {}, root);
+                installed = inventory.activities();
+                QCOMPARE(installed.size(), 1);
+                QCOMPARE(installed.first().toMap()["local"].toString(), "crates:button-wars");
+            }
+        }
         an.setInstalledActivities(installed);bn.setInstalledActivities(installed);
         int launches=0;
         an.launchInstalled=[&](QString local){if(local!="crates:"+slug)return false;++launches;ga.attach();return true;};
@@ -91,8 +102,16 @@ private slots:
         QTRY_COMPARE(an.activities().size(),1);QTRY_COMPARE(bn.activities().size(),1);
         const auto activity=an.activities().first().toMap();
         auto launch=[&]{return a.selectGame({activity["id"].toString(),activity["title"].toString(),activity["platform"].toString(),activity["mode"].toString(),activity["seats"].toInt(),QJsonObject::fromVariantMap(activity["runtime"].toMap())})&&ar.prepare()&&br.prepare()&&a.ready(true)&&b.ready(true)&&a.start();};
+        if (kind == int(Kind::ButtonWars)) {
+            ArcadeGame opener{Kind::ButtonWars, ae};
+            opener.attach();
+            QTRY_VERIFY(opener.lobbyAvailable());
+            QSignalSpy returned(&opener, &ArcadeGame::lobbyOpened);
+            opener.openLobby();
+            QTRY_COMPARE(returned.count(), 1);
+        }
         QVERIFY(launch());QTRY_COMPARE_WITH_TIMEOUT(ga.phase(),"play",30000);QTRY_COMPARE(gb.phase(),"play");
-        QCOMPARE(launches,2);QCOMPARE(openedA.count(),0);QCOMPARE(openedB.count(),0);
+        QCOMPARE(launches,2);QCOMPARE(openedA.count(),kind == int(Kind::ButtonWars) ? 1 : 0);QCOMPARE(openedB.count(),0);
         QCOMPARE(ga.seat(),0);QCOMPARE(gb.seat(),1);
         if(kind==0){
             auto* cardsA=qobject_cast<AvatarCards*>(ga.avatars());auto* cardsB=qobject_cast<AvatarCards*>(gb.avatars());
@@ -112,6 +131,13 @@ private slots:
             if(kind==6){ga.control(0,0);gb.control(0,0);}
             connect(&drive,&QTimer::timeout,&gb,[&]{
                 if(gb.phase()!="play")return;
+                if (kind == int(Kind::ButtonWars)) {
+                    const auto scene = gb.scene();
+                    if (scene["phase"].toInt() != 1) return;
+                    if (scene["round"].toInt() % 2 == 0) gb.action(0, 0);
+                    else ga.action(0, 0);
+                    return;
+                }
                 if(kind==7){
                     auto guest=gb.scene()["players"].toList()[1].toMap();int x=guest["x"].toInt(),y=guest["y"].toInt();
                     int hostX=ga.scene()["players"].toList()[0].toMap()["x"].toInt();
@@ -129,6 +155,11 @@ private slots:
         // Tanks has a 120-second rules limit when neither player lands enough hits.
         QTRY_COMPARE_WITH_TIMEOUT(ga.phase(),"result",kind==7?150000:90000);QTRY_COMPARE(gb.phase(),"result");QCOMPARE(ga.scene(),gb.scene());
         drive.stop();
+        if (kind == int(Kind::ButtonWars)) {
+            QCOMPARE(gb.scene()["s0"].toInt(), 2);
+            QCOMPARE(gb.scene()["s1"].toInt(), 3);
+            QCOMPARE(gb.result(), "You win!");
+        }
         ga.rematch();QTest::qWait(150);QCOMPARE(ga.phase(),"result");gb.rematch();
         QTRY_COMPARE(ga.phase(),"play");QTRY_COMPARE(gb.phase(),"play");QVERIFY(ga.scene()["tick"].toInt()<60);
         ga.leave();QTRY_COMPARE(gb.phase(),"menu");QTRY_COMPARE(a.state()["phase"].toString(),"gathering");QCOMPARE(a.state()["members"].toArray().size(),2);

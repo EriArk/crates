@@ -43,6 +43,58 @@ private slots:
         signal.action(0,0);auto response=signal.view();QVERIFY(signal.validView(response));
         QCOMPARE(response["s0"].toInt(),1);QVERIFY(response["r0"].toInt()>=0);
     }
+    void buttonWarsFinalSnapshotAdvances_data() {
+        QTest::addColumn<bool>("onSignal");
+        QTest::newRow("false-start") << false;
+        QTest::newRow("successful-tap") << true;
+    }
+    void buttonWarsFinalSnapshotAdvances() {
+        QFETCH(bool, onSignal);
+        ButtonWarsRules rules;
+        rules.reset(71);
+        for (int round = 0; round < 5; ++round) {
+            while (rules.tick < 60 || rules.phase == 2) rules.step();
+            if (onSignal) while (rules.phase == 0) rules.step();
+            if (rules.tick % 2) rules.step();
+            const auto lastPublished = rules.tick;
+            rules.action(0, 0);
+            rules.action(1, 0);
+            rules.step();
+            QCOMPARE(rules.round, round + 1);
+            QVERIFY(rules.tick > lastPublished);
+            QVERIFY(rules.validView(rules.view()));
+        }
+        QCOMPARE(rules.winner, onSignal ? 0 : 1);
+        const auto final = rules.view();
+        rules.step();
+        QCOMPARE(rules.view(), final);
+    }
+    void buttonWarsSignalAndSharedKeys() {
+        ArcadeGame game{Kind::ButtonWars};
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("game", &game);
+        engine.load(QUrl("qrc:/ui/Main.qml"));
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1280, 720);
+        window->setProperty("touchControls", false);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(game.couch());
+        QTRY_VERIFY(game.scene()["tick"].toInt() >= 65);
+        QVERIFY(window->grabWindow().save("button-wars-wait.png"));
+        QTRY_COMPARE_WITH_TIMEOUT(game.scene()["phase"].toInt(), 1, 5500);
+        QTest::qWait(130);
+        QVERIFY(window->grabWindow().save("button-wars-signal.png"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(game.scene()["s1"].toInt(), 1);
+        QTRY_COMPARE(game.scene()["phase"].toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(game.scene()["f0"].toInt(), 1);
+        QCOMPARE(game.scene()["s1"].toInt(), 2);
+        QTest::qWait(80);
+        QVERIFY(window->grabWindow().save("button-wars-score.png"));
+    }
     void tanksOwnScrollingViewport(){
         ArcadeGame game{Kind::Tanks};QQmlApplicationEngine engine;engine.rootContext()->setContextProperty("game",&game);engine.load(QUrl("qrc:/ui/Main.qml"));
         auto* window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());QVERIFY(window);window->setProperty("touchControls",false);window->resize(1280,720);game.local();
@@ -365,12 +417,22 @@ private slots:
             QTest::touchEvent(window,device).release(0,ap,window).release(1,bp,window).commit();QTest::qWait(70);
             for(auto player:game.scene()["players"].toList())QVERIFY(player.toMap()[kind==6?"boost":"cooldown"].toInt()>0);
         }
-        if(kind==8){auto* action=item(window->contentItem(),"action0-0");QVERIFY(action);QVERIFY(action->isVisible());game.action(0,0);QVERIFY(game.scene()["round"].toInt()<=5);}
-        auto* up=item(window->contentItem(),"control0-0");QVERIFY(up);QVERIFY(up->isEnabled());
-        auto pos=up->mapToScene(QPointF(up->width()/2,up->height()/2)).toPoint();
-        QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,pos);
-        if(kind==0){QTRY_VERIFY_WITH_TIMEOUT(game.scene()["p0"].toInt()<270,1500);}else QTest::qWait(80);
-        QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,pos);
+        if (kind == int(Kind::ButtonWars)) {
+            QVERIFY(!item(window->contentItem(), "control0-0"));
+            auto* tap = item(window->contentItem(), "action1-0");
+            QVERIFY(tap && tap->isVisible());
+            auto center = tap->mapToScene(tap->boundingRect().center()).toPoint();
+            QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, center);
+            QTRY_COMPARE(game.scene()["f1"].toInt(), 1);
+            QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, center);
+            QCOMPARE(game.scene()["round"].toInt(), 1);
+        } else {
+            auto* up=item(window->contentItem(),"control0-0");QVERIFY(up);QVERIFY(up->isEnabled());
+            auto pos=up->mapToScene(QPointF(up->width()/2,up->height()/2)).toPoint();
+            QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,pos);
+            if(kind==0){QTRY_VERIFY_WITH_TIMEOUT(game.scene()["p0"].toInt()<270,1500);}else QTest::qWait(80);
+            QTest::mouseRelease(window,Qt::LeftButton,Qt::NoModifier,pos);
+        }
         QTest::keyPress(window,Qt::Key_Down);
         if(kind==0){QTRY_VERIFY_WITH_TIMEOUT(game.scene()["p1"].toInt()>270,1500);}else QTest::qWait(80);
         QTest::keyRelease(window,Qt::Key_Down);

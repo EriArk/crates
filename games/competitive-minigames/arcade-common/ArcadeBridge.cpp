@@ -10,10 +10,10 @@ ArcadeBridge::ArcadeBridge(arcade::Identity identity,QString endpoint,QObject* p
     if(endpoint_.isEmpty())endpoint_=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/traineros/platform-v1/endpoint.json";
     connect(&socket_,&QTcpSocket::connected,this,[this]{call("hello",{{"protocol",1},{"token",token_},{"app","art.abysstail."+identity_.id}});token_.clear();});
     connect(&socket_,&QTcpSocket::readyRead,this,&ArcadeBridge::receive);
-    connect(&socket_,&QTcpSocket::disconnected,this,[this]{if(!closing_)fail("TrainerOS disconnected. Local play is available.");});
-    connect(&socket_,&QTcpSocket::errorOccurred,this,[this](auto){if(!closing_)fail("Open TrainerOS to play with a friend.");});
+    connect(&socket_,&QTcpSocket::disconnected,this,[this]{if(!closing_)fail("OctoFox OS disconnected. Local play is available.");});
+    connect(&socket_,&QTcpSocket::errorOccurred,this,[this](auto){if(!closing_)fail("Open OctoFox OS to play with a friend.");});
     deadline_.setSingleShot(true);deadline_.setInterval(5000);
-    connect(&deadline_,&QTimer::timeout,this,[this]{fail("TrainerOS did not respond. Reconnect to try again.");});
+    connect(&deadline_,&QTimer::timeout,this,[this]{fail("OctoFox OS did not respond. Reconnect to try again.");});
 }
 ArcadeBridge::~ArcadeBridge(){
     // QTcpSocket emits disconnected during destruction. Stop callbacks before
@@ -24,11 +24,11 @@ void ArcadeBridge::connectHost(){
     if(registered_ || socket_.state()!=QAbstractSocket::UnconnectedState)return;
     disconnectHost();
     QFile file(endpoint_);
-    if(!file.open(QIODevice::ReadOnly)||file.size()>65536){fail("Open TrainerOS to play with a friend.");return;}
+    if(!file.open(QIODevice::ReadOnly)||file.size()>65536){fail("Open OctoFox OS to play with a friend.");return;}
     const auto info=QJsonDocument::fromJson(file.readAll()).object();const int port=info["port"].toInt();
-    if(info["protocol"]!=1||info["host"]!="127.0.0.1"||port<1||port>65535||info["token"].toString().isEmpty()){fail("TrainerOS discovery is unavailable.");return;}
+    if(info["protocol"]!=1||info["host"]!="127.0.0.1"||port<1||port>65535||info["token"].toString().isEmpty()){fail("OctoFox OS discovery is unavailable.");return;}
     closing_=false;token_=info["token"].toString();deadline_.start();socket_.connectToHost(QHostAddress::LocalHost,quint16(port));
-    emit status("Connecting to TrainerOS…");
+    emit status("Connecting to OctoFox OS…");
 }
 void ArcadeBridge::disconnectHost(){
     closing_=true;deadline_.stop();socket_.abort();pending_.clear();input_.clear();token_.clear();registered_=false;
@@ -62,19 +62,19 @@ bool ArcadeBridge::sendGroup(const QJsonObject& record){
     if(channels_.isEmpty())return false;const auto peers=channels_.keys();for(const auto& peer:peers)if(!sendTo(peer,record))return false;return true;
 }
 void ArcadeBridge::receive(){
-    input_+=socket_.readAll();if(input_.size()>262144){fail("Invalid TrainerOS frame.");return;}
+    input_+=socket_.readAll();if(input_.size()>262144){fail("Invalid OctoFox OS frame.");return;}
     while(input_.contains('\n')){
-        const auto end=input_.indexOf('\n');if(end>=65536){fail("Invalid TrainerOS frame.");return;}
+        const auto end=input_.indexOf('\n');if(end>=65536){fail("Invalid OctoFox OS frame.");return;}
         auto line=input_.left(end);input_.remove(0,end+1);QJsonParseError error;
         const auto doc=QJsonDocument::fromJson(line,&error);
-        if(error.error!=QJsonParseError::NoError||!doc.isObject()){fail("Invalid TrainerOS response.");return;}
+        if(error.error!=QJsonParseError::NoError||!doc.isObject()){fail("Invalid OctoFox OS response.");return;}
         packet(doc.object());if(closing_)return;
     }
 }
 void ArcadeBridge::packet(const QJsonObject& value){
     const auto event=value["event"].toString();
     if(!event.isEmpty()){
-        if(event=="host.stopping"||event=="context.revoked"){fail("Trainer changed or TrainerOS closed. Reconnect to continue.");return;}
+        if(event=="host.stopping"||event=="context.revoked"){fail("Trainer changed or OctoFox OS closed. Reconnect to continue.");return;}
         if(event=="network.ready"){
             const auto s=value["session"].toObject();
             if(identity_.kind==arcade::Kind::Tanks){
@@ -91,7 +91,7 @@ void ArcadeBridge::packet(const QJsonObject& value){
                     channels_[peer]=grant;grants.insert(grant);sequences_[grant]=0;outstanding_[grant]=0;}
                 channel_=channels_.constBegin().value();emit groupReady(s);return;
             }
-            if(!channel_.isEmpty()||s["protocol"]!=identity_.id+((identity_.kind==arcade::Kind::Racing||identity_.kind==arcade::Kind::Tanks)?".3":".2")||s["delivery"]!="reliable-ordered"||s["channel"].toString().isEmpty()){fail("Incompatible game session.");return;}
+            if(!channel_.isEmpty()||s["protocol"]!=identity_.protocol()||s["delivery"]!="reliable-ordered"||s["channel"].toString().isEmpty()){fail("Incompatible game session.");return;}
             if(!s["host"].isBool()){fail("Invalid game role.");return;}
             peer_=s["peer"].toString();
             if(peer_.isEmpty()){fail("Missing session peer.");return;}
@@ -127,19 +127,21 @@ void ArcadeBridge::packet(const QJsonObject& value){
         }
         return;
     }
-    const auto id=value["id"].toString();if(!pending_.contains(id)){fail("Unexpected TrainerOS response.");return;}
+    const auto id=value["id"].toString();if(!pending_.contains(id)){fail("Unexpected OctoFox OS response.");return;}
     const auto request=pending_.take(id);if(pending_.isEmpty())deadline_.stop();
     // Replies can cross a close/rejoin boundary. They belong to the old grant,
     // so neither an old failure nor an old success may affect the new match.
     if(!request.channel.isEmpty()&&request.channel!=channel_&&!channels_.values().contains(request.channel))return;
     const auto method=request.method;
-    if(value.contains("error")){fail("TrainerOS: "+value["error"].toObject()["code"].toString()+". Reconnect to try again.");return;}
+    if(value.contains("error")){fail("OctoFox OS: "+value["error"].toObject()["code"].toString()+". Reconnect to try again.");return;}
     const auto result=value["result"].toObject();
     if(method=="hello"){
         const auto caps=result["capabilities"].toObject();
-        if(result["protocol"]!=1||caps["lobby.activity"]!=1||caps["network.records"]!=1||(identity_.kind==arcade::Kind::Tanks&&caps["network.group"]!=1)){fail("This TrainerOS build needs native game networking support.");return;}
-        call("activity.register",{{"title",identity_.title},{"protocol",identity_.id+((identity_.kind==arcade::Kind::Racing||identity_.kind==arcade::Kind::Tanks)?".3":".2")}});
+        if(result["protocol"]!=1||caps["lobby.activity"]!=1||caps["network.records"]!=1||(identity_.kind==arcade::Kind::Tanks&&caps["network.group"]!=1)){fail("This OctoFox OS build needs native game networking support.");return;}
+        call("activity.register",{{"title",identity_.title},{"protocol",identity_.protocol()}});
     }else if(method=="activity.register"){
-        registered_=true;emit status("Online matches start in TrainerOS: GameHub > Lobby > Ready > Start.");
+        registered_=true;emit status("Invite a friend in Lobby, choose the game, then both select Ready.");
+    }else if(method=="activity.open"){
+        emit lobbyOpened();
     }
 }

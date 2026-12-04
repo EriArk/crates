@@ -7,7 +7,11 @@
 
 namespace arcade {
 enum class Kind { Pong, Snake, Cycles, Blocks, Mines, Chain, Racing, Tanks, ButtonWars };
-struct Identity { QString id, title, subtitle, instructions; Kind kind; QString primary, secondary; };
+struct Identity { QString id, title, subtitle, instructions; Kind kind; QString primary, secondary;
+    QString protocol() const {
+        return id + ((kind == Kind::ButtonWars || kind == Kind::Racing || kind == Kind::Tanks) ? ".3" : ".2");
+    }
+};
 Identity identity(Kind kind);
 // Directions: -1 neutral, 0 up, 1 right, 2 down, 3 left.
 class Rules {

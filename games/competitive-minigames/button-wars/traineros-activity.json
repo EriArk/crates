@@ -1,6 +1,6 @@
 {
   "schema": 1,
   "app": "art.abysstail.button-wars",
-  "protocol": "button-wars.2",
+  "protocol": "button-wars.3",
   "seats": 2
 }

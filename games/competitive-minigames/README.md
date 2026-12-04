@@ -4,9 +4,8 @@ A family of compact competitive multiplayer games for TrainerOS, closely integra
 
 ## Implemented games
 
-Nine games now have native implementations: Pocket Artillery, Pong, Snake Arena,
-Light Cycles, Falling Blocks, Minesweeper Race, Chain Reaction, Brick Racing and
-Brick Tanks. The [prepared 0.1.1 repair](docs/controls-and-presentation.md) improves
+Ten games now have native implementations: Pocket Artillery, Pong, Snake Arena,
+Light Cycles, Falling Blocks, Minesweeper Race, Chain Reaction, Brick Racing, Brick Tanks and [Button Wars](button-wars/). The [prepared 0.1.1 repair](docs/controls-and-presentation.md) improves
 controller input, scale and effects; publication and physical acceptance remain separate.
 Other entries below are design ideas.
 
@@ -59,8 +58,8 @@ See [Shared Approach](docs/shared-approach.md), [Results & Ratings](docs/ratings
 **Status:** [Pocket Artillery](pocket-artillery/), [Pong](pong/),
 [Snake Arena](snake-arena/), [Light Cycles](light-cycles/), [Falling Blocks](falling-blocks/),
 [Minesweeper Race](minesweeper-race/), [Chain Reaction](chain-reaction/),
-[Brick Racing](mini-racing/) and [Brick Tanks](tanks/) have experimental
-two-player implementations. Eight games share [controls and SDK integration](arcade-common/).
+[Brick Racing](mini-racing/), [Brick Tanks](tanks/) and [Button Wars](button-wars/) have experimental
+two-player implementations. Nine games share [controls and SDK integration](arcade-common/).
 The puzzle trio is [prepared for publication and further acceptance](docs/puzzle-trio-preparation.md).
 Other entries remain concepts. See [original idea](docs/idea.md) for the starting vision.
 

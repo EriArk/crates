@@ -5,6 +5,7 @@
 using namespace arcade;
 ArcadeGame::ArcadeGame(Kind kind,QString endpoint,QObject* parent)
     :QObject(parent),identity_(identity(kind)),rules_(makeRules(kind)),bridge_(identity_,endpoint),avatars_("art.abysstail."+identity_.id+".avatar",endpoint){
+    connect(&bridge_, &ArcadeBridge::lobbyOpened, this, &ArcadeGame::lobbyOpened);
     avatars_.sendRecord=[this](const QJsonObject& r){return bridge_.send(r);};
     connect(&bridge_,&ArcadeBridge::ready,&avatars_,[this](bool){avatars_.session(bridge_.peerMember());});
     connect(&bridge_,&ArcadeBridge::closed,&avatars_,&AvatarCards::clearPeer);
@@ -108,7 +109,11 @@ void ArcadeGame::action(int player,int action){
     if(phase_!="play"||identity_.primary.isEmpty()||action<0||action>1||(action==1&&identity_.secondary.isEmpty())||player<0||player>1||(!couch_&&player!=0))return;
     if(!online_){rules_->action(player,action);return;}
     if(host_)rules_->action(group()?seat_:0,action);
-    else send({{"type","action"},{"seq",inputSeq_++},{"action",action}});
+    else {
+        QJsonObject input{{"type","action"},{"seq",inputSeq_++},{"action",action}};
+        if (identity_.kind == Kind::ButtonWars) input["cue"] = view_["round"];
+        send(input);
+    }
 }
 void ArcadeGame::pause(bool paused){
     neutral();
@@ -149,6 +154,10 @@ void ArcadeGame::receive(const QJsonObject& p){
     }
     if(type=="action"&&host_&&(phase_=="play"||phase_=="result")&&!identity_.primary.isEmpty()){
         if(p["seq"]!=peerSeq_++||!integer(p["action"],0,1)){invalid();return;}
+        if (identity_.kind == Kind::ButtonWars) {
+            if (!integer(p["cue"], 0, 5)) { invalid(); return; }
+            if (p["cue"] != view_["round"]) return;
+        }
         if(phase_=="play")rules_->action(1,p["action"].toInt());return;
     }
     if(type=="state"&&!host_&&phase_=="play"){
