@@ -49,6 +49,10 @@ private slots:
     }
     void towerClimberSeededCourseJumpAndRecovery(){
         TowerClimberRules game;game.reset(317);auto initial=game.view();QVERIFY(game.validView(initial));
+        TowerClimberRules switchback,corkscrew,skyline;switchback.reset(1);corkscrew.reset(2);skyline.reset(3);
+        QCOMPARE(switchback.courseName(),QString("Switchback Ridge"));QCOMPARE(corkscrew.courseName(),QString("Corkscrew Spire"));QCOMPARE(skyline.courseName(),QString("Skyline Lift"));
+        const auto switchbackState=switchback.view(),corkscrewState=corkscrew.view();QVERIFY(switchbackState["platforms"]!=corkscrewState["platforms"]);
+        auto wrongCourse=switchback.view();wrongCourse["level"]=0;QVERIFY(!switchback.validView(wrongCourse));
         QCOMPARE(game.platforms.size(),29);QCOMPARE(game.platforms.first().y,0);
         game.tick=60;game.action(0,0);QVERIFY(!game.players[0].grounded);game.step();QVERIFY(game.players[0].y>0);QVERIFY(game.validView(game.view()));
         game.players[0].y=game.camera-121;game.players[0].vy=-1;game.players[0].grounded=false;game.step();QVERIFY(game.players[0].grounded);QCOMPARE(game.players[0].y,game.platforms[0].y);

@@ -1,6 +1,6 @@
 {
   "schema": 1,
   "app": "art.abysstail.tower-climber",
-  "protocol": "tower-climber.2",
+  "protocol": "tower-climber.3",
   "seats": 2
 }

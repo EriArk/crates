@@ -79,7 +79,7 @@ private slots:
         QVERIFY(a.create("private"));QVERIFY(a.invite("2"));b.answer(true);
         ArcadeGame ga(Kind(kind),ae),gb(Kind(kind),be);
         const auto slug=identity(Kind(kind)).id;
-        const QVariantList installed{QVariantMap{{"app","art.abysstail."+slug},{"title",slug},{"protocol",identity(Kind(kind)).id+((Kind(kind)==Kind::Racing||Kind(kind)==Kind::Tanks)?".3":".2")},{"seats",kind==7?16:2},{"local","crates:"+slug}}};
+        const QVariantList installed{QVariantMap{{"app","art.abysstail."+slug},{"title",slug},{"protocol",identity(Kind(kind)).id+((Kind(kind)==Kind::Racing||Kind(kind)==Kind::Tanks||Kind(kind)==Kind::TowerClimber)?".3":".2")},{"seats",kind==7?16:2},{"local","crates:"+slug}}};
         an.setInstalledActivities(installed);bn.setInstalledActivities(installed);
         int launches=0;
         an.launchInstalled=[&](QString local){if(local!="crates:"+slug)return false;++launches;ga.attach();return true;};

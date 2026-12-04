@@ -4,10 +4,18 @@
 #include <cmath>
 namespace arcade {
 void TowerClimberRules::reset(quint32 seed){
-    tick=0;winner=-1;camera=0;directions={-1,-1};platforms.clear();platforms.append({480,0,300});int x=480,y=0;
-    for(int i=1;i<=28;++i){x=std::clamp(x+int(random(seed)%261)-130,110,850);y+=55+int(random(seed)%20);platforms.append({x,y,i<6?170:i<16?145:120});}
+    tick=0;winner=-1;camera=0;level=int(seed%3);directions={-1,-1};platforms.clear();platforms.append({480,0,300});int x=480,y=0;
+    static const int switchback[]={92,72,-60,-105,-80,55,110,45};
+    static const int corkscrew[]={-98,-66,80,112,75,-83,-112,-45};
+    for(int i=1;i<=28;++i){
+        if(level==0)x=std::clamp(x+int(random(seed)%261)-130,110,850);
+        else if(level==1)x=std::clamp(x+switchback[(i-1)%8],110,850);
+        else x=std::clamp(x+corkscrew[(i-1)%8],110,850);
+        y+=55+int(random(seed)%20);platforms.append({x,y,i<6?170:i<16?145:120});
+    }
     players={Player{430,0,0,0,0,0,true},Player{530,0,0,0,0,0,true}};
 }
+QString TowerClimberRules::courseName() const {static const QString names[]={"Skyline Lift","Switchback Ridge","Corkscrew Spire"};return names[std::clamp(level,0,2)];}
 void TowerClimberRules::input(int p,int d){if(p>=0&&p<2&&d>=-1&&d<4)directions[p]=d;}
 void TowerClimberRules::action(int p,int a){if(p>=0&&p<2&&a==0&&tick>=60&&winner<0&&players[p].grounded){players[p].vy=14;players[p].grounded=false;}}
 void TowerClimberRules::advance(int p){
@@ -34,10 +42,10 @@ int TowerClimberRules::botAction(int p) const {if(p<0||p>1||!players[p].grounded
 QJsonObject TowerClimberRules::view() const {
     QJsonArray floors,racers;for(const auto& f:platforms)floors.append(QJsonObject{{"x",f.x},{"y",f.y},{"width",f.width}});
     for(const auto& p:players)racers.append(QJsonObject{{"x",p.x},{"y",p.y},{"vx",p.vx},{"vy",p.vy},{"grounded",p.grounded},{"checkpoint",p.checkpoint},{"best",p.best}});
-    return {{"tick",tick},{"winner",winner},{"camera",camera},{"goal",Goal},{"platforms",floors},{"players",racers},{"width",960},{"height",540}};
+    return {{"tick",tick},{"winner",winner},{"camera",camera},{"goal",Goal},{"level",level},{"course",courseName()},{"platforms",floors},{"players",racers},{"width",960},{"height",540}};
 }
 bool TowerClimberRules::validView(const QJsonObject& s) const {
-    if(!baseView(s)||!integer(s["tick"],0,1000000)||!integer(s["camera"],0,Goal)||s["goal"]!=Goal||s["width"]!=960||s["height"]!=540||!s["platforms"].isArray()||s["platforms"].toArray().size()!=platforms.size()||!s["players"].isArray()||s["players"].toArray().size()!=2)return false;
+    if(!baseView(s)||!integer(s["tick"],0,1000000)||!integer(s["camera"],0,Goal)||s["goal"]!=Goal||!integer(s["level"],0,2)||s["level"].toInt()!=level||s["course"].toString()!=courseName()||s["width"]!=960||s["height"]!=540||!s["platforms"].isArray()||s["platforms"].toArray().size()!=platforms.size()||!s["players"].isArray()||s["players"].toArray().size()!=2)return false;
     for(const auto& v:s["platforms"].toArray()){auto f=v.toObject();if(!integer(f["x"],110,850)||!integer(f["y"],0,2100)||!integer(f["width"],120,300))return false;}
     for(const auto& v:s["players"].toArray()){auto p=v.toObject();if(!integer(p["x"],18,942)||!integer(p["y"],-120,2000)||!integer(p["vx"],-7,7)||!integer(p["vy"],-15,14)||!integer(p["checkpoint"],0,platforms.size()-1)||!integer(p["best"],0,2000)||!p["grounded"].isBool())return false;}
     return true;
