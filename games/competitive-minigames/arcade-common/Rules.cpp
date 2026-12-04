@@ -8,6 +8,7 @@
 #include "../chain-reaction/src/ChainRules.h"
 #include "../mini-racing/src/RacingRules.h"
 #include "../tanks/src/TanksRules.h"
+#include "../button-wars/src/ButtonWarsRules.h"
 namespace arcade {
 Identity identity(Kind kind) {
     switch(kind){
@@ -19,6 +20,7 @@ Identity identity(Kind kind) {
     case Kind::Chain:return {"chain-reaction","Chain Reaction","Find a match. Start a cascade.","Move a two-square cursor and Swap colours. Match 3 in a row.\nRaise adds a row. Cascades send grey blocks; adjacent matches clear them.\nFirst to 600 points wins; a full stack loses. Three-minute limit.",kind,"Swap","Raise"};
     case Kind::Racing:return {"mini-racing","Brick Racing","One road. Two rivals.","Left / right: change lane. Up: accelerate. Down: brake.\nFive lanes. Boost toggles on/off with unlimited energy.\nThree lives. Recover in 0.6s. First to 2000 wins; two-minute limit.",kind,"Boost",{}};
     case Kind::Tanks:return {"tanks","Brick Tanks","Break cover. Find an opening.","Move and aim in four directions. Fire to break bricks or hit your rival.\nSteel stops shots. Respawn shields end when you fire.\nFirst to 3 hits wins; after two minutes, most hits wins.",kind,"Fire",{}};
+    case Kind::ButtonWars:return {"button-wars","Button Wars","Wait for the flash. Beat the buzzer.","Wait for the signal, then press TAP. Pressing early gives the point away.\nBest of five signals; reaction time is shown in 30 Hz simulation ticks.",kind,"TAP",{}};
     }return {};
 }
 std::unique_ptr<Rules> makeRules(Kind kind) {
@@ -29,6 +31,8 @@ std::unique_ptr<Rules> makeRules(Kind kind) {
     if(kind==Kind::Mines)return std::make_unique<MinesRules>();
     if(kind==Kind::Chain)return std::make_unique<ChainRules>();
     if(kind==Kind::Racing)return std::make_unique<RacingRules>();
+    if(kind==Kind::Tanks)return std::make_unique<TanksRules>();
+    if(kind==Kind::ButtonWars)return std::make_unique<ButtonWarsRules>();
     return std::make_unique<TanksRules>();
 }
 }

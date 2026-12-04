@@ -18,6 +18,7 @@
 #include "chain-reaction/src/ChainRules.h"
 #include "mini-racing/src/RacingRules.h"
 #include "tanks/src/TanksRules.h"
+#include "button-wars/src/ButtonWarsRules.h"
 #include "VirtualPad.h"
 using namespace arcade;
 QQuickItem* item(QQuickItem* root,const QString& name){
@@ -31,7 +32,16 @@ private slots:
     void roundStartPreservesSnapshotSchema(){
         // Group map bookkeeping must not insert cells:null into legacy duels:
         // peers compare the seeded initial state exactly before starting.
-        for(int kind=0;kind<8;++kind){ArcadeGame game{Kind(kind)};auto keys=game.scene().keys();game.local();QCOMPARE(game.scene().keys(),keys);game.leave();}
+        for(int kind=0;kind<9;++kind){ArcadeGame game{Kind(kind)};auto keys=game.scene().keys();game.local();QCOMPARE(game.scene().keys(),keys);game.leave();}
+    }
+    void buttonWarsFalseStartsAndSignalTiming(){
+        ButtonWarsRules early;early.reset(71);for(int i=0;i<60;++i)early.step();
+        early.action(0,0);auto falseStart=early.view();QVERIFY(early.validView(falseStart));
+        QCOMPARE(falseStart["f0"].toInt(),1);QCOMPARE(falseStart["s1"].toInt(),1);QCOMPARE(falseStart["round"].toInt(),1);
+        ButtonWarsRules signal;signal.reset(71);for(int i=0;i<60;++i)signal.step();
+        while(signal.phase==0)signal.step();QCOMPARE(signal.botAction(1),-1);
+        signal.action(0,0);auto response=signal.view();QVERIFY(signal.validView(response));
+        QCOMPARE(response["s0"].toInt(),1);QVERIFY(response["r0"].toInt()>=0);
     }
     void tanksOwnScrollingViewport(){
         ArcadeGame game{Kind::Tanks};QQmlApplicationEngine engine;engine.rootContext()->setContextProperty("game",&game);engine.load(QUrl("qrc:/ui/Main.qml"));
@@ -316,7 +326,7 @@ private slots:
     void uiAndLocalLifecycle_data(){
         QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
         QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;
-        QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;
+        QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;
     }
     void uiAndLocalLifecycle(){
         QFETCH(int,kind);QTemporaryDir directory;ArcadeGame game(Kind(kind),directory.filePath("missing.json"));
@@ -347,7 +357,7 @@ private slots:
             if(kind==5){QVERIFY(first["cells"]!=before["players"].toList()[0].toMap()["cells"]);QCOMPARE(first["cells"],second["cells"]);}
             QTest::keyClick(window,Qt::Key_F);QTest::keyClick(window,Qt::Key_Return);QTest::qWait(50);
         }
-        if(kind>=6){
+        if(kind>=6&&kind<=7){
             auto* secondary=item(window->contentItem(),"action0-1");QVERIFY(secondary);QVERIFY(!secondary->isVisible());
             auto* a=item(window->contentItem(),"action0-0");auto* b=item(window->contentItem(),"action1-0");QVERIFY(a&&b);
             auto ap=a->mapToScene(QPointF(a->width()/2,a->height()/2)).toPoint(),bp=b->mapToScene(QPointF(b->width()/2,b->height()/2)).toPoint();
@@ -355,6 +365,7 @@ private slots:
             QTest::touchEvent(window,device).release(0,ap,window).release(1,bp,window).commit();QTest::qWait(70);
             for(auto player:game.scene()["players"].toList())QVERIFY(player.toMap()[kind==6?"boost":"cooldown"].toInt()>0);
         }
+        if(kind==8){auto* action=item(window->contentItem(),"action0-0");QVERIFY(action);QVERIFY(action->isVisible());game.action(0,0);QVERIFY(game.scene()["round"].toInt()<=5);}
         auto* up=item(window->contentItem(),"control0-0");QVERIFY(up);QVERIFY(up->isEnabled());
         auto pos=up->mapToScene(QPointF(up->width()/2,up->height()/2)).toPoint();
         QTest::mousePress(window,Qt::LeftButton,Qt::NoModifier,pos);
