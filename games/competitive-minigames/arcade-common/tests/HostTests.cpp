@@ -9,6 +9,11 @@
 #include "features/trainer/AvatarAssets.h"
 #include "ArcadeGame.h"
 #include "tanks/src/TanksRules.h"
+#include "echo-relay/src/EchoRelayRules.h"
+#include "tower-climber/src/TowerClimberRules.h"
+#include "territory-wars/src/TerritoryWarsRules.h"
+#include "marble-rush/src/MarbleRushRules.h"
+#include "arrow-arena/src/ArrowArenaRules.h"
 #include <vector>
 #include <algorithm>
 #include <QScopeGuard>
@@ -56,7 +61,8 @@ private slots:
         QCOMPARE(nodes[0]->game->scene()["winner"].toInt(),-1);for(auto& n:nodes)n->lobby.leave();
     }
     void matchLifecycle_data(){QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
-        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;}
+        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;
+        QTest::newRow("tower-climber")<<9;QTest::newRow("territory-wars")<<10;QTest::newRow("marble-rush")<<11;QTest::newRow("arrow-arena")<<12;QTest::newRow("echo-relay")<<13;}
     void matchLifecycle(){
         QFETCH(int,kind);const auto python=qEnvironmentVariable("TRAINEROS_TEST_RECORD_PYTHON");QVERIFY(!python.isEmpty());
         QTemporaryDir dir;QSettings::setDefaultFormat(QSettings::IniFormat);QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,dir.path());
@@ -143,6 +149,43 @@ private slots:
                     else ga.action(0, 0);
                     return;
                 }
+                if (kind == int(Kind::EchoRelay)) {
+                    const auto scene=ga.scene();
+                    if(scene["phase"].toInt()!=1)return;
+                    const auto prompt=scene["prompt"].toList();
+                    for(int player=0;player<2;++player){
+                        const auto entered=scene[player==0?"e0":"e1"].toList();
+                        auto& game=player==0?ga:gb;
+                        if(entered.size()<prompt.size()){game.control(0,prompt[entered.size()].toInt());game.neutral();}
+                        else game.action(0,0);
+                    }
+                    return;
+                }
+                if (kind == int(Kind::TowerClimber)) {
+                    const auto scene=ga.scene();TowerClimberRules brain;brain.level=scene["level"].toInt();
+                    for(const auto& value:scene["platforms"].toList()){const auto f=value.toMap();brain.platforms.append({f["x"].toInt(),f["y"].toInt(),f["width"].toInt()});}
+                    for(int p=0;p<2;++p){const auto v=scene["players"].toList()[p].toMap();brain.players[p]={v["x"].toInt(),v["y"].toInt(),v["vx"].toInt(),v["vy"].toInt(),v["checkpoint"].toInt(),v["best"].toInt(),v["grounded"].toBool()};}
+                    ga.control(0,brain.bot(0));if(brain.botAction(0)>=0)ga.action(0,0);
+                    gb.control(0,brain.bot(1));if(brain.botAction(1)>=0)gb.action(0,0);return;
+                }
+                if (kind == int(Kind::TerritoryWars)) {
+                    const auto scene=ga.scene();TerritoryWarsRules brain;for(const auto& cell:scene["cells"].toList())brain.cells.append(cell.toInt());
+                    for(int p=0;p<2;++p){const auto v=scene["players"].toList()[p].toMap();brain.players[p]={QPoint(v["x"].toInt(),v["y"].toInt()),v["score"].toInt(),v["cooldown"].toInt(),v["face"].toInt(),0};}
+                    for(int p=0;p<2;++p){auto& game=p==0?ga:gb;game.control(0,brain.bot(p));if(brain.botAction(p)>=0)game.action(0,0);}return;
+                }
+                if (kind == int(Kind::MarbleRush)) {
+                    const auto scene=ga.scene();MarbleRushRules brain;
+                    for(const auto& value:scene["gates"].toList()){const auto g=value.toMap();brain.gates.append({g["x"].toInt(),g["y"].toInt()});}
+                    for(const auto& value:scene["bumpers"].toList()){const auto b=value.toMap();brain.bumpers.append({b["x"].toInt(),b["y"].toInt()});}
+                    for(int p=0;p<2;++p){const auto v=scene["players"].toList()[p].toMap();brain.balls[p]={v["x"].toInt(),v["y"].toInt(),v["vx"].toInt(),v["vy"].toInt(),v["next"].toInt(),v["boost"].toInt(),v["cooldown"].toInt()};}
+                    for(int p=0;p<2;++p){auto& game=p==0?ga:gb;game.control(0,brain.bot(p));if(brain.botAction(p)>=0)game.action(0,0);}return;
+                }
+                if (kind == int(Kind::ArrowArena)) {
+                    const auto scene=ga.scene();ArrowArenaRules brain;brain.wind=scene["wind"].toInt();
+                    for(int p=0;p<2;++p){const auto v=scene["players"].toList()[p].toMap();brain.archers[p]={v["angle"].toInt(),v["score"].toInt(),v["cooldown"].toInt()};}
+                    for(const auto& value:scene["arrows"].toList()){const auto v=value.toMap();brain.arrows.append({v["owner"].toInt(),v["x"].toInt(),v["y"].toInt(),v["vx"].toInt(),v["vy"].toInt(),v["age"].toInt()});}
+                    for(int p=0;p<2;++p){auto& game=p==0?ga:gb;game.control(0,brain.bot(p));if(brain.botAction(p)>=0)game.action(0,0);}return;
+                }
                 if(kind==7){
                     auto guest=gb.scene()["players"].toList()[1].toMap();int x=guest["x"].toInt(),y=guest["y"].toInt();
                     int hostX=ga.scene()["players"].toList()[0].toMap()["x"].toInt();
@@ -158,7 +201,7 @@ private slots:
             });drive.start(250);
         }
         // Tanks has a 120-second rules limit when neither player lands enough hits.
-        QTRY_COMPARE_WITH_TIMEOUT(ga.phase(),"result",kind==7?150000:90000);QTRY_COMPARE(gb.phase(),"result");QCOMPARE(ga.scene(),gb.scene());
+        QTRY_COMPARE_WITH_TIMEOUT(ga.phase(),"result",(kind==7||kind==12)?150000:90000);QTRY_COMPARE(gb.phase(),"result");QCOMPARE(ga.scene(),gb.scene());
         drive.stop();
         if (kind == int(Kind::ButtonWars)) {
             QCOMPARE(gb.scene()["s0"].toInt(), 2);

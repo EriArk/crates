@@ -18,13 +18,18 @@ add_library(arcade STATIC
     chain-reaction/src/ChainRules.h chain-reaction/src/ChainRules.cpp
     mini-racing/src/RacingRules.h mini-racing/src/RacingRules.cpp
     tanks/src/TanksRules.h tanks/src/TanksRules.cpp
-    button-wars/src/ButtonWarsRules.h button-wars/src/ButtonWarsRules.cpp)
+    button-wars/src/ButtonWarsRules.h button-wars/src/ButtonWarsRules.cpp
+    tower-climber/src/TowerClimberRules.h tower-climber/src/TowerClimberRules.cpp
+    territory-wars/src/TerritoryWarsRules.h territory-wars/src/TerritoryWarsRules.cpp
+    marble-rush/src/MarbleRushRules.h marble-rush/src/MarbleRushRules.cpp
+    arrow-arena/src/ArrowArenaRules.h arrow-arena/src/ArrowArenaRules.cpp
+    echo-relay/src/EchoRelayRules.h echo-relay/src/EchoRelayRules.cpp)
 target_include_directories(arcade PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/avatar-sdk ${COMMON} ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(arcade PUBLIC Qt6::Quick Qt6::Network)
 set_source_files_properties(${COMMON}/ui/Main.qml PROPERTIES QT_RESOURCE_ALIAS ui/Main.qml)
 set_source_files_properties(${COMMON}/ui/ImpactFx.qml PROPERTIES QT_RESOURCE_ALIAS ui/ImpactFx.qml)
 set(ARCADE_RESOURCES ${COMMON}/ui/Main.qml ${COMMON}/ui/ImpactFx.qml)
-foreach(slug pong snake-arena light-cycles falling-blocks minesweeper-race chain-reaction mini-racing tanks button-wars)
+foreach(slug pong snake-arena light-cycles falling-blocks minesweeper-race chain-reaction mini-racing tanks button-wars tower-climber territory-wars marble-rush arrow-arena echo-relay)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/${slug}/ui/Board.qml PROPERTIES QT_RESOURCE_ALIAS boards/${slug}.qml)
     list(APPEND ARCADE_RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/${slug}/ui/Board.qml)
 endforeach()
@@ -32,7 +37,7 @@ foreach(name AvatarPortrait AvatarPortraitScene PlayerCard)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/avatar-sdk/${name}.qml PROPERTIES QT_RESOURCE_ALIAS ui/${name}.qml)
     list(APPEND ARCADE_RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/avatar-sdk/${name}.qml)
 endforeach()
-set(ARCADE_GAMES "pong;snake-arena;light-cycles;falling-blocks;minesweeper-race;chain-reaction;mini-racing;tanks;button-wars" CACHE STRING "Games to build")
+set(ARCADE_GAMES "pong;snake-arena;light-cycles;falling-blocks;minesweeper-race;chain-reaction;mini-racing;tanks;button-wars;tower-climber;territory-wars;marble-rush;arrow-arena;echo-relay" CACHE STRING "Games to build")
 foreach(slug IN LISTS ARCADE_GAMES)
     if(slug STREQUAL "pong")
         set(kind 0)
@@ -52,6 +57,16 @@ foreach(slug IN LISTS ARCADE_GAMES)
         set(kind 7)
     elseif(slug STREQUAL "button-wars")
         set(kind 8)
+    elseif(slug STREQUAL "tower-climber")
+        set(kind 9)
+    elseif(slug STREQUAL "territory-wars")
+        set(kind 10)
+    elseif(slug STREQUAL "marble-rush")
+        set(kind 11)
+    elseif(slug STREQUAL "arrow-arena")
+        set(kind 12)
+    elseif(slug STREQUAL "echo-relay")
+        set(kind 13)
     else()
         message(FATAL_ERROR "Unknown arcade game: ${slug}")
     endif()

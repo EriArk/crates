@@ -19,6 +19,7 @@
 #include "mini-racing/src/RacingRules.h"
 #include "tanks/src/TanksRules.h"
 #include "button-wars/src/ButtonWarsRules.h"
+#include "echo-relay/src/EchoRelayRules.h"
 #include "VirtualPad.h"
 using namespace arcade;
 QQuickItem* item(QQuickItem* root,const QString& name){
@@ -32,7 +33,18 @@ private slots:
     void roundStartPreservesSnapshotSchema(){
         // Group map bookkeeping must not insert cells:null into legacy duels:
         // peers compare the seeded initial state exactly before starting.
-        for(int kind=0;kind<9;++kind){ArcadeGame game{Kind(kind)};auto keys=game.scene().keys();game.local();QCOMPARE(game.scene().keys(),keys);game.leave();}
+        for(int kind=0;kind<14;++kind){ArcadeGame game{Kind(kind)};auto keys=game.scene().keys();game.local();QCOMPARE(game.scene().keys(),keys);game.leave();}
+    }
+    void echoRelayMemoryAndValidation(){
+        EchoRelayRules a,b;a.reset(41);b.reset(41);QCOMPARE(a.view(),b.view());QVERIFY(a.validView(a.view()));
+        while(a.phase==0){a.step();QVERIFY(a.validView(a.view()));}
+        const auto prompt=a.prompt;for(int i=0;i<prompt.size();++i)a.input(0,i==0?(prompt[i]+1)%4:prompt[i]);a.action(0,0);
+        QVERIFY(a.wrong[0]);a.action(0,1);QCOMPARE(a.entries[0].size(),0);QVERIFY(!a.wrong[0]);
+        for(int direction:prompt)a.input(0,direction);a.action(0,0);
+        QCOMPARE(a.scores[0],1);QCOMPARE(a.phase,2);QVERIFY(a.validView(a.view()));
+        auto invalid=a.view();invalid["prompt"]=QJsonArray{0,1,2,9};QVERIFY(!a.validView(invalid));
+        EchoRelayRules bot;bot.reset(95);for(int i=0;i<5000&&bot.winner==-1;++i){bot.input(1,bot.bot(1));bot.action(1,bot.botAction(1));bot.step();QVERIFY(bot.validView(bot.view()));}
+        QCOMPARE(bot.winner,1);QCOMPARE(bot.scores[1],3);
     }
     void buttonWarsFalseStartsAndSignalTiming(){
         ButtonWarsRules early;early.reset(71);for(int i=0;i<60;++i)early.step();
@@ -359,7 +371,7 @@ private slots:
         game.reset(2);game.tick=63;game.cells[game.head[0]+1]=2;game.step();QCOMPARE(game.winner,1);
     }
     void seededMatchesAndSnapshotValidation(){
-        for(auto kind:{Kind::Pong,Kind::Snake,Kind::Cycles,Kind::Blocks,Kind::Mines,Kind::Chain,Kind::Racing,Kind::Tanks})for(quint32 seed:{1u,7u,4242u}){
+        for(auto kind:{Kind::Pong,Kind::Snake,Kind::Cycles,Kind::Blocks,Kind::Mines,Kind::Chain,Kind::Racing,Kind::Tanks,Kind::ButtonWars,Kind::TowerClimber,Kind::TerritoryWars,Kind::MarbleRush,Kind::ArrowArena,Kind::EchoRelay})for(quint32 seed:{1u,7u,4242u}){
             auto a=makeRules(kind),b=makeRules(kind);a->reset(seed);b->reset(seed);
             for(int t=0;t<6000&&a->view()["winner"]==-1;++t){
                 for(int p=0;p<2;++p){int d=a->bot(p),action=a->botAction(p);a->input(p,d);b->input(p,d);a->action(p,action);b->action(p,action);}
@@ -379,6 +391,8 @@ private slots:
         QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
         QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;
         QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;
+        QTest::newRow("tower-climber")<<9;QTest::newRow("territory-wars")<<10;QTest::newRow("marble-rush")<<11;
+        QTest::newRow("arrow-arena")<<12;QTest::newRow("echo-relay")<<13;
     }
     void uiAndLocalLifecycle(){
         QFETCH(int,kind);QTemporaryDir directory;ArcadeGame game(Kind(kind),directory.filePath("missing.json"));
