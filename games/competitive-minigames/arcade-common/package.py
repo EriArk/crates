@@ -14,7 +14,7 @@ base = Path(__file__).resolve().parent.parent
 titles = {'pong': 'Pong', 'snake-arena': 'Snake Arena', 'light-cycles': 'Light Cycles',
           'falling-blocks': 'Falling Blocks', 'minesweeper-race': 'Minesweeper Race', 'chain-reaction': 'Chain Reaction',
           'mini-racing': 'Brick Racing', 'tanks': 'Brick Tanks', 'button-wars': 'Button Wars',
-          'tower-climber': 'Tower Climber'}
+          'tower-climber': 'Tower Climber', 'territory-wars': 'Territory Wars'}
 p = argparse.ArgumentParser()
 p.add_argument('game', choices=titles)
 p.add_argument('executable', type=Path)

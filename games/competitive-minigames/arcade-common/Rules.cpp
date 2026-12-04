@@ -10,6 +10,7 @@
 #include "../tanks/src/TanksRules.h"
 #include "../button-wars/src/ButtonWarsRules.h"
 #include "../tower-climber/src/TowerClimberRules.h"
+#include "../territory-wars/src/TerritoryWarsRules.h"
 namespace arcade {
 Identity identity(Kind kind) {
     switch(kind){
@@ -23,6 +24,7 @@ Identity identity(Kind kind) {
     case Kind::Tanks:return {"tanks","Brick Tanks","Break cover. Find an opening.","Move and aim in four directions. Fire to break bricks or hit your rival.\nSteel stops shots. Respawn shields end when you fire.\nFirst to 3 hits wins; after two minutes, most hits wins.",kind,"Fire",{}};
     case Kind::ButtonWars:return {"button-wars","Button Wars","Wait for the flash. Beat the buzzer.","Wait for the signal, then press TAP. Pressing early gives the point away.\nBest of five signals; reaction time is shown in 30 Hz simulation ticks.",kind,"TAP",{}};
     case Kind::TowerClimber:return {"tower-climber","Tower Climber","One more ledge. Then the summit.","Steer left and right. Jump from each platform and reach the 1,550-unit summit.\nA fall returns you to your last platform.",kind,"Jump",{}};
+    case Kind::TerritoryWars:return {"territory-wars","Territory Wars","Take the open tile. Hold the route.","Move through neutral tiles to claim them. Rival ground and stone blocks stop you.\nDash moves two cells; first to 80 tiles wins.",kind,"Dash",{}};
     }return {};
 }
 std::unique_ptr<Rules> makeRules(Kind kind) {
@@ -36,6 +38,7 @@ std::unique_ptr<Rules> makeRules(Kind kind) {
     if(kind==Kind::Tanks)return std::make_unique<TanksRules>();
     if(kind==Kind::ButtonWars)return std::make_unique<ButtonWarsRules>();
     if(kind==Kind::TowerClimber)return std::make_unique<TowerClimberRules>();
+    if(kind==Kind::TerritoryWars)return std::make_unique<TerritoryWarsRules>();
     return std::make_unique<TanksRules>();
 }
 }

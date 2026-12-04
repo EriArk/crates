@@ -55,7 +55,7 @@ private slots:
         QCOMPARE(nodes[0]->game->scene()["winner"].toInt(),-1);for(auto& n:nodes)n->lobby.leave();
     }
     void matchLifecycle_data(){QTest::addColumn<int>("kind");QTest::newRow("pong")<<0;QTest::newRow("snake")<<1;QTest::newRow("cycles")<<2;
-        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;QTest::newRow("tower-climber")<<9;}
+        QTest::newRow("blocks")<<3;QTest::newRow("mines")<<4;QTest::newRow("chain")<<5;QTest::newRow("racing")<<6;QTest::newRow("tanks")<<7;QTest::newRow("button-wars")<<8;QTest::newRow("tower-climber")<<9;QTest::newRow("territory-wars")<<10;}
     void matchLifecycle(){
         QFETCH(int,kind);const auto python=qEnvironmentVariable("TRAINEROS_TEST_RECORD_PYTHON");QVERIFY(!python.isEmpty());
         QTemporaryDir dir;QSettings::setDefaultFormat(QSettings::IniFormat);QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,dir.path());
@@ -112,6 +112,12 @@ private slots:
             if(kind==6){ga.control(0,0);gb.control(0,0);}
             connect(&drive,&QTimer::timeout,&gb,[&]{
                 if(gb.phase()!="play")return;
+                if(kind==10){auto expand=[](ArcadeGame& client,int seat){
+                    const auto scene=client.scene();const auto players=scene["players"].toList();const auto cells=scene["cells"].toList();const auto player=players[seat].toMap();
+                    const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0},x=player["x"].toInt(),y=player["y"].toInt();int best=-1000,direction=player["face"].toInt();
+                    for(int d=0;d<4;++d){const int nx=(x+dx[d]+24)%24,ny=(y+dy[d]+14)%14,tile=cells[ny*24+nx].toInt();if(tile==3||tile==2-seat)continue;int score=tile==0?20:1;for(int q=0;q<4;++q)if(cells[((ny+dy[q]+14)%14)*24+(nx+dx[q]+24)%24].toInt()==0)score+=2;if(score>best){best=score;direction=d;}}
+                    client.control(0,direction);if(player["cooldown"].toInt()==0)client.action(0,0);
+                };expand(ga,0);expand(gb,1);return;}
                 if(kind==9){auto steer=[](ArcadeGame& client,int seat){
                     const auto scene=client.scene();const auto players=scene["players"].toList();const auto floors=scene["platforms"].toList();
                     const auto player=players[seat].toMap();const int target=qMin(player["checkpoint"].toInt()+1,int(floors.size())-1);
