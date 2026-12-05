@@ -1,17 +1,15 @@
 # Territory Wars
 
-Area-capture arcade competitions.
+![Territory Wars design preview, not a captured build](docs/play.png)
 
-Part of the [Competitive Mini-Games](../) collection for TrainerOS.
+Claim neutral tiles by moving through a small wrap-around grid. Your home patch
+is safe, obstacles break up direct routes, and tiles held by your opponent stop
+your advance. A **Dash** moves two cells at once when its cooldown is ready.
+First to 80 tiles wins; after 90 seconds, the larger territory wins.
 
-## Concept
+Play against a bot, pass two local controllers/touch areas, or enter an admitted
+two-player Lobby match through the shared reliable arcade protocol. It does not
+submit ranked results or award currency. The board preview is an illustration,
+not a captured build; device controls and performance remain unverified.
 
-Players cut off sections of a playfield while avoiding collisions or interception. Win by controlling the greatest area.
-
-## Shared integration
-
-This game will follow the [common approach](../docs/shared-approach.md) planned for the collection. It is intended to have its own Fluxer-connected community, auto-filled lobby information where possible, and relevant multiplayer/social information inside the game, with a shared path toward rankings and tournaments.
-
-**Status:** Initial idea only. Specific mechanics and technology will be discussed later.
-
-See [idea notes](docs/idea.md).
+Build and packaging use the [shared arcade instructions](../arcade-common/README.md).
