@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends PanelContainer
+const Deck = preload("res://addons/traineros/deck_ui.gd")
 ## In-world service surfaces. Availability comes from the host, never local saves.
 signal closed
 signal outfit_selected(look: Dictionary)
@@ -9,6 +10,8 @@ const Population = preload("res://scripts/population.gd")
 const SELLERS := ["Casual_Female","Casual_Male","Chef_Female","Kimono_Female","OldClassy_Male","Wizard","Witch","Bunny","Yeti","Dino","Frog","Birb"]
 const NAMES := ["Traveller","Wayfarer","Chef","Tailor","Gentleman","Wizard","Witch","Bunny","Yeti","Dino","Frog","Birb"]
 var client = preload("res://scripts/services_client.gd").new()
+var cue
+var shoulder_hint:=HBoxContainer.new()
 var world_data: Dictionary = {}
 var server_items: Array = []
 var store_open := false
@@ -60,32 +63,35 @@ func text(value: String, size := 17, color := Color("f4ead6")) -> Label:
 func button(value: String, action: Callable, target: Node) -> Button:
 	var b := Button.new();b.text=value;b.custom_minimum_size=Vector2(0,40);b.pressed.connect(action)
 	b.add_theme_font_size_override("font_size",16)
-	for state in ["normal","hover","pressed","focus","disabled"]:
-		var box := StyleBoxFlat.new();box.bg_color=Color("384642") if state=="normal" else Color("866447")
-		box.set_corner_radius_all(3);box.content_margin_left=10;box.content_margin_right=10
-		if state=="focus":box.bg_color=Color.TRANSPARENT;box.border_color=Color("ffda89");box.set_border_width_all(3)
-		if state=="disabled":box.bg_color=Color("35494a")
-		b.add_theme_stylebox_override(state,box)
+	Deck.button(b,"",Deck.AQUA,9)
 	target.add_child(b);return b
 func clear(node: Node) -> void:
 	for child in node.get_children():node.remove_child(child);child.queue_free()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	offset_left=18;offset_right=-18;offset_top=18;offset_bottom=-18
-	var box := StyleBoxFlat.new();box.bg_color=Color("17272aef");box.border_color=Color("c6a56a");box.set_border_width_all(2);box.set_corner_radius_all(3)
-	box.content_margin_left=18;box.content_margin_right=18;box.content_margin_top=14;box.content_margin_bottom=14;add_theme_stylebox_override("panel",box)
-	var column := VBoxContainer.new();column.add_theme_constant_override("separation",10);add_child(column)
-	subtitle=text("",13,Color("f9bd68"));column.add_child(subtitle)
+	Deck.panel(self)
+	var column := VBoxContainer.new();column.add_theme_constant_override("separation",7);add_child(column)
+	subtitle=text("",13,Deck.AQUA);column.add_child(subtitle)
 	var header := HBoxContainer.new();column.add_child(header)
 	title=text("STALL OFFICE",26,Color("ffda89"));title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;header.add_child(title)
+	header.add_child(shoulder_hint);shoulder_hint.add_theme_constant_override("separation",6)
+	shoulder_hint.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	for i in 2:
+		var badge=preload("res://addons/traineros/interaction_cue.gd").Badge.new()
+		badge.custom_minimum_size=Vector2(26,26);shoulder_hint.add_child(badge)
+	var caption:=text("",15,Deck.MUTED);caption.autowrap_mode=TextServer.AUTOWRAP_OFF;shoulder_hint.add_child(caption)
 	close_button=button("Back",close,header)
 	hint=text(status,14,Color("cad9d2"))
-	tabs=HBoxContainer.new();column.add_child(tabs)
+	tabs=HBoxContainer.new();column.add_child(tabs);tabs.add_theme_constant_override("separation",7)
+	var divider:=ColorRect.new();divider.color=Deck.LINE;divider.custom_minimum_size.y=1;column.add_child(divider)
 	body=HBoxContainer.new();body.add_theme_constant_override("separation",18);body.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(body)
 	var scroll := ScrollContainer.new();shelf=scroll;scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;scroll.follow_focus=true;scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;body.add_child(scroll)
-	content=VBoxContainer.new();content.size_flags_vertical=Control.SIZE_EXPAND_FILL;content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(content)
+	content=VBoxContainer.new();content.size_flags_vertical=Control.SIZE_EXPAND_FILL;content.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(content);content.add_theme_constant_override("separation",7)
 	var detail_scroll := ScrollContainer.new();inspector=detail_scroll;detail_scroll.custom_minimum_size.x=240;detail_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;body.add_child(detail_scroll)
 	detail=VBoxContainer.new();detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL;detail_scroll.add_child(detail)
+	detail.add_theme_constant_override("separation",8)
+	detail_scroll.follow_focus=true
 	column.add_child(stock_actions)
 	var footer := HBoxContainer.new();column.add_child(footer)
 	note = text("ALPHA   /   Purchases closed",13,Color("ffda89"));note.size_flags_horizontal=Control.SIZE_EXPAND_FILL;footer.add_child(note)
@@ -93,7 +99,7 @@ func _ready() -> void:
 	hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	hint.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	footer.add_child(hint)
-	button("Retry",refresh,footer).name="Retry"
+	var retry:=button("Retry",refresh,footer);retry.name="Retry";Deck.button(retry,"refresh")
 	var resolve:=button("Resolve payment",func():checkout({"action":"resolve"}),footer)
 	resolve.name="Resolve"
 	resolve.hide()
@@ -124,8 +130,28 @@ func open(kind: String, slot := 1) -> void:
 	focused_row=0;status="";selected=clampi(slot,1,12);server_items=[];goods_confirmed=false;next_page="";show();render()
 	if not client.active:client.connect_host()
 	else:refresh()
+func update_guidance() -> void:
+	shoulder_hint.visible=cue!=null and cue.gamepad and (tabs.visible or service=="tailor")
+	if not shoulder_hint.visible:return
+	shoulder_hint.get_child(0).update_icon(cue.button_name(JOY_BUTTON_LEFT_SHOULDER),true,false)
+	shoulder_hint.get_child(1).update_icon(cue.button_name(JOY_BUTTON_RIGHT_SHOULDER),true,false)
+	shoulder_hint.get_child(2).text="Turn  " if service=="tailor" else "Tabs  "
+
 func _input(event: InputEvent) -> void:
-	if not visible or service!="tailor":return
+	if not visible:return
+	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+		var step:=1 if event.button_index==JOY_BUTTON_RIGHT_SHOULDER else -1
+		if service=="tailor":
+			pointer_attention=false;turn_model.emit(-step*PI/4)
+		elif tabs.visible and tabs.get_child_count()>1:
+			var current:=0
+			for tab in tabs.get_children():
+				if tab.button_pressed:current=tab.get_index()
+			switch(tabs.get_child(posmod(current+step,tabs.get_child_count())).get_meta("service_key"))
+		else:return
+		get_viewport().set_input_as_handled()
+		return
+	if service!="tailor":return
 	if event is InputEventMouseMotion and not event.relative.is_zero_approx():
 		pointer_attention=true
 	elif event is InputEventMouseButton and event.pressed:
@@ -240,6 +266,7 @@ func render() -> void:
 	anchor_left=0.0 if office else .31 if service=="stall" else .46
 	offset_left=18 if office else 0
 	subtitle.text={"island_office":"MIKA’S ISLAND   /   BEACH MARKET","office":"FESTIVAL PARK   /   VALE","stall":"FESTIVAL MARKET   /   COUNTER %02d" % selected,"tailor":"THREAD   /   WISP","tea":"MOSS   /   TEA HOUSE","curios":"ROOK   /   CURIOS"}.get(service,"")
+	Deck.heading(title,{"island_office":"island","office":"chart","tea":"tea","tailor":"wardrobe","curios":"ore"}.get(service,"market"),Deck.AQUA,27)
 	title.text={"island_office":"Island counter","office":"Rental office","stall":"Market wares","tailor":"Fitting room","tea":"Moss & Tea","curios":"Curio shop"}.get(service,"Bazaar")
 	if service=="stall":
 		if client.world_key=="mika-island":subtitle.text="BEACH MARKET   /   COUNTER 01"
@@ -261,18 +288,22 @@ func render() -> void:
 	inspector.custom_minimum_size.x=207 if page=="goods" else 250
 	stock_actions.visible=page=="goods" and client.has_checkout
 	tabs.visible=office or service=="curios"
+	update_guidance()
 	focus_after=null
 	if service=="curios":
 		var sections := [["store","Supplies"],["decorator","Scene decorator"]]
 		for entry in sections:
 			var key:String=entry[0]
 			var tab:=button(entry[1],switch.bind(key),tabs)
+			Deck.button(tab,"bag" if key=="store" else "modules",Deck.LILAC)
 			tab.set_meta("service_key",key);tab.toggle_mode=true;tab.button_pressed=page==key
 	if office:
 		for entry in [["places","Park map"],["sellers","Sellers"],["mine","My goods"]]:
 			var key: String=entry[0]
 			if key=="places" and service=="island_office":key="island"
 			var tab := button("Counter" if key=="island" else entry[1],func():switch(key),tabs)
+			Deck.button(tab,{"places":"chart","island":"market","sellers":"user","mine":"bag"}[key])
+			tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			tab.set_meta("service_key",key)
 			tab.toggle_mode=true
 			tab.button_pressed=page==key
@@ -302,13 +333,29 @@ func render_store() -> void:
 		for stat in offer.get("effects",{}):
 			benefits.append("+%d %s"%[int(offer.effects[stat]),{"health":"HP","energy":"EN","mana":"MP"}.get(stat,stat)])
 		var description:=str(offer.title)
-		if not benefits.is_empty():description+="   "+ "  ".join(benefits)
-		var tile:=button("%s   ·   %d Sparks"%[description,order.price],checkout.bind(order),content)
-		if offer.get("owned",false):tile.text=str(offer.title)+"   ·   Owned"
+		var tile:=button(description,checkout.bind(order),content)
+		var key:="tea" if service=="tea" else ("island" if offer.kind=="scene" else "cargo")
+		Deck.button(tile,key,Deck.AQUA)
+		tile.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		tile.clip_text=true;tile.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var price:="Owned" if offer.get("owned",false) else "%d Sparks"%int(order.price)
+		var effects:="    ".join(benefits)
+		tile.custom_minimum_size.y=58 if effects!="" else 48
+		tile.tooltip_text=description+"   "+price+("   "+effects if effects!="" else "")
+		for state in ["normal","hover","pressed","hover_pressed","disabled"]:
+			var skin:=tile.get_theme_stylebox(state)
+			skin.content_margin_right=125
+			if effects!="":skin.content_margin_bottom=22
+		tile.draw.connect(_stock_info.bind(tile,price,effects))
 		tile.disabled=loading or resolve_needed or offer.get("owned",false) or not client.has_checkout or not store_open
 		tile.set_meta("service_key","store-"+str(offer.id))
 		if not tile.disabled and not focus_after:focus_after=tile
 	if content.get_child_count()==(1 if service=="tea" else 0):content.add_child(text("No stock today.",17))
+
+func _stock_info(tile:Button,price:String,effects:String) -> void:
+	var font:=tile.get_theme_font("font")
+	tile.draw_string(font,Vector2(tile.size.x-121,tile.size.y*.5+5),price,HORIZONTAL_ALIGNMENT_RIGHT,106,16,Deck.MUTED if tile.disabled else Deck.GOLD)
+	if effects!="":tile.draw_string(font,Vector2(41,tile.size.y-10),effects,HORIZONTAL_ALIGNMENT_LEFT,tile.size.x-46,14,Deck.AQUA)
 
 func render_island() -> void:
 	var row:=place()
@@ -340,6 +387,9 @@ func render_places() -> void:
 	for slot in range(1,13):
 		var marker := button("%02d"%slot,func():select_place(slot),map)
 		marker.custom_minimum_size=Vector2(48,0)
+		for state in ["normal","hover","pressed","focus","hover_pressed"]:
+			var skin:=marker.get_theme_stylebox(state)
+			skin.content_margin_top=0;skin.content_margin_bottom=0;skin.set_corner_radius_all(5)
 		marker.add_theme_constant_override("h_separation",0)
 		marker.add_theme_font_size_override("font_size",14)
 		marker.toggle_mode=true
@@ -378,6 +428,7 @@ func render_sellers() -> void:
 	content.add_child(text("Choose a keeper for stall %02d"%selected,20))
 	var grid := GridContainer.new()
 	grid.columns=3
+	grid.add_theme_constant_override("h_separation",7);grid.add_theme_constant_override("v_separation",6)
 	content.add_child(grid)
 	for i in SELLERS.size():
 		var tile := button(NAMES[i],func():select_seller(i),grid)
@@ -429,6 +480,7 @@ func render_goods() -> void:
 			if goods_confirmed and server_items.is_empty():focus_after=list_action
 		if tenant and client.has_counter:button("My sales",func():switch("mine"),stock_actions)
 		var bag := button("Profile inventory",func():checkout({"action":"inventory"}),stock_actions)
+		Deck.button(bag,"bag",Deck.AQUA,8)
 		bag.set_meta("service_key","inventory")
 		bag.disabled=loading
 		if goods_confirmed and not focus_after and server_items.is_empty() and not loading:focus_after=bag
@@ -438,6 +490,7 @@ func render_goods() -> void:
 		var vacant: bool=not mine and goods_confirmed and not loading and counter.get("tenant_id")==null and counter.get("weekly_price")!=null and can_trade()
 		if vacant:
 			empty.text="Available for 7 days"
+		Deck.heading(empty,"market" if vacant else "cargo",Deck.AQUA,26)
 		empty.name="ShelfStatus"
 		offers.add_child(empty)
 		if vacant and world_data.has("seller_price"):
@@ -479,8 +532,8 @@ func inspect_good(index: int, offers: Control) -> void:
 	var info: Dictionary=offer.get("presentation",{})
 	var mount := preload("res://scripts/item_mount.gd").new()
 	var backing := StyleBoxFlat.new()
-	backing.bg_color=Color("293e40")
-	backing.border_color=Color("ab936b")
+	backing.bg_color=Deck.SURFACE
+	backing.border_color=Deck.LINE
 	backing.border_width_bottom=2
 	backing.set_content_margin_all(6)
 	mount.add_theme_stylebox_override("panel",backing)
@@ -533,8 +586,10 @@ func render_clothes() -> void:
 	content.add_child(caption)
 	var grid:=GridContainer.new()
 	grid.columns=3
+	grid.add_theme_constant_override("h_separation",7);grid.add_theme_constant_override("v_separation",6)
 	content.add_child(grid)
 	var set_button:=button("",purchase_garment.bind("set"),content)
+	Deck.button(set_button,"bag",Deck.GOLD,8)
 	set_button.set_meta("service_key","buy-set")
 	var controls:=HBoxContainer.new()
 	content.add_child(controls)
@@ -610,7 +665,8 @@ func render_clothes() -> void:
 		tile.expand_icon=true
 		if fitting_look==Garment.full_set(key):focus_after=tile
 	for direction in [1,-1]:
-		var turn:=button("↶  Turn" if direction==1 else "Turn  ↷",func():turn_model.emit(direction*PI/4),controls)
+		var turn:=button("Turn left" if direction==1 else "Turn right",func():turn_model.emit(direction*PI/4),controls)
+		Deck.button(turn,"back" if direction==1 else "next",Deck.AQUA,6)
 		turn.set_meta("service_key","turn-left" if direction==1 else "turn-right")
 		turn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var compare:=func():

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const Deck = preload("res://addons/traineros/deck_ui.gd")
 signal finished
 signal syllable(character: int, ordinal: int, pitch: float)
 
@@ -14,12 +15,6 @@ var delay := 0.0
 var voice_delay := 0.0
 var pitch := 1.0
 
-func paper(color: Color, radius: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(radius)
-	return style
-
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
@@ -31,17 +26,15 @@ func _ready() -> void:
 	card.anchor_bottom = 1
 	card.offset_top = -164
 	card.offset_bottom = -17
-	var style := paper(Color("fff1d4"), 27)
-	style.shadow_color = Color("24241b70")
-	style.shadow_size = 5
-	style.shadow_offset = Vector2(0,3)
-	card.add_theme_stylebox_override("panel", style)
+	Deck.panel(card)
+	card.draw.connect(_progress.bind(card))
 	card.add_child(tag)
 	tag.position = Vector2(28,-15)
 	tag.add_theme_font_size_override("font_size",19)
 	tag.add_theme_color_override("font_color",Color("fff8e5"))
-	var badge := paper(Color("385e52"),13)
-	badge.content_margin_left = 16
+	var badge := Deck.frame(Deck.SELECTED,Deck.AQUA,12,3,11)
+	Deck.mark(tag,"chat",Deck.AQUA,21,10)
+	badge.content_margin_left = 39
 	badge.content_margin_right = 16
 	badge.content_margin_top = 3
 	badge.content_margin_bottom = 4
@@ -51,18 +44,19 @@ func _ready() -> void:
 	page_text.offset_left = 32
 	page_text.offset_right = -32
 	page_text.offset_top = 20
-	page_text.offset_bottom = -38
+	page_text.offset_bottom = -42
 	page_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	page_text.add_theme_font_size_override("font_size",22)
-	page_text.add_theme_color_override("font_color",Color("392e29"))
+	page_text.add_theme_color_override("font_color",Deck.INK)
 	var actions := HBoxContainer.new()
 	card.add_child(actions)
 	actions.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
 	actions.offset_left = -244
 	actions.offset_right = -18
-	actions.offset_top = -39
-	actions.offset_bottom = -3
+	actions.offset_top = -44
+	actions.offset_bottom = -9
+	actions.add_theme_constant_override("separation",8)
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	back.text = "Back"
 	back.pressed.connect(close)
@@ -70,13 +64,17 @@ func _ready() -> void:
 	for button in [back,next]:
 		actions.add_child(button)
 		button.custom_minimum_size.y=34
-		for state in ["normal","hover","pressed"]:
-			button.add_theme_stylebox_override(state,paper(Color("f6efdb") if state=="normal" else Color("e6dabc"),7))
-		button.focus_mode = Control.FOCUS_NONE
-		for state in ["font_color","font_hover_color","font_pressed_color"]:
-			button.add_theme_color_override(state,Color("365c51"))
+		Deck.button(button)
+		button.focus_mode=Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size",15)
 	hide()
+
+func _progress(card:Control) -> void:
+	if pages.size()<2:return
+	for i in pages.size():
+		var width:=22.0 if page==i else 8.0
+		var x:=32.0+i*14.0+(14.0 if i>page else 0.0)
+		card.draw_style_box(Deck.frame(Deck.AQUA if page==i else Deck.LINE,Color.TRANSPARENT,0,0,3,0),Rect2(x,card.size.y-29,width,5))
 
 func begin(speaker: String, text: Array, tone: float) -> void:
 	tag.text = speaker
@@ -87,6 +85,7 @@ func begin(speaker: String, text: Array, tone: float) -> void:
 	start_page()
 
 func start_page() -> void:
+	tag.get_parent().queue_redraw()
 	page_text.text = pages[page]
 	page_text.visible_characters = 0
 	cursor = 0

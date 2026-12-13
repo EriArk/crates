@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends PanelContainer
+const Deck = preload("res://addons/traineros/deck_ui.gd")
 signal closed
 var world: Node
 var ground: Node3D
@@ -32,14 +33,13 @@ var timer:=0.0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	offset_left=24;offset_right=-24;offset_top=-147;offset_bottom=-17
-	var style: StyleBoxFlat=world.backdrop()
-	style.bg_color=Color("183c40f2")
-	style.border_color=Color("e7bc78")
-	style.border_width_top=3
-	add_theme_stylebox_override("panel",style)
+	Deck.panel(self,17,10)
+	info.add_theme_color_override("font_color",Deck.MUTED)
+	info.add_theme_font_size_override("font_size",16)
+	column.add_theme_constant_override("separation",6)
 	add_child(column)
 	headline.add_theme_font_size_override("font_size",22)
-	headline.modulate=Color("ffdc9b")
+	headline.modulate=Color.WHITE
 	var heading:=HBoxContainer.new()
 	column.add_child(heading)
 	headline.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -60,11 +60,11 @@ func _ready() -> void:
 	actions.alignment=BoxContainer.ALIGNMENT_END
 	actions.add_theme_constant_override("separation",8)
 	for item in [play,join,lobby,bag,back]:
-		world.dress_button(item);actions.add_child(item)
-		item.custom_minimum_size=Vector2(78,38)
-		for state in ["normal","hover","pressed","focus"]:
-			var box=item.get_theme_stylebox(state)
-			box.content_margin_left=9;box.content_margin_right=9
+		actions.add_child(item)
+		var key:String=["ticket","radio","user","bag",""][[play,join,lobby,bag,back].find(item)]
+		Deck.button(item,key,Deck.GOLD if item==play else Deck.AQUA,8)
+		item.add_theme_font_size_override("font_size",15)
+		item.custom_minimum_size=Vector2(78,39)
 	play.pressed.connect(_play)
 	join.pressed.connect(_online)
 	lobby.text="Open Lobby"
@@ -142,6 +142,7 @@ func _result(result: Dictionary) -> String:
 	return "CONFIRMED   /   "+"     ".join(lines)
 
 func _refresh() -> void:
+	Deck.heading(headline,{"rings":"radar","gallery":"focus"}.get(mode,"cup"),Deck.GOLD,25)
 	bag.visible=false
 	tally.visible=false
 	join.visible=mode=="arena"
@@ -246,7 +247,7 @@ func update_guidance() -> void:
 	if world.cue.touch:
 		instructions="Tap a moving toy" if mode=="gallery" else "Drag to aim · Tap Throw"
 	elif world.cue.gamepad:
-		var trigger:String={"xbox":"RT","steam":"RT","nintendo":"ZR"}.get(world.cue.family,"R2")
+		var trigger:String=world.cue.trigger(false)
 		instructions="Right stick · "+trigger+" to play" if mode=="gallery" else "Left stick · "+world.cue.button_name(world.cue.physical_face(JOY_BUTTON_A))+" to throw"
 	var limit:=int(wallet.offer.limit)
 	info.text=instructions+"    ·    %d / %d left"%[limit-wallet.ticket().get("attempts",[]).size(),limit]
@@ -263,7 +264,7 @@ func _ticket_view() -> void:
 		for i in 5:
 			var marker:ColorRect=tally.get_child(i)
 			marker.visible=i<int(wallet.offer.limit)
-			marker.color=Color("668783") if i>=shots.size() else (Color("f8bd64") if int(shots[i].points)>0 else Color("b66e68"))
+			marker.color=Deck.LINE if i>=shots.size() else (Deck.AQUA if int(shots[i].points)>0 else Deck.ROSE)
 	var price:int=int(wallet.offer.get("price",10))
 	var busy:bool=not wallet.pending.is_empty() or (mode=="rings" and ground.flying)
 	var paid:bool=not r.is_empty() and (not r.complete or _local_reserved())

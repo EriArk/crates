@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
+const Deck = preload("res://addons/traineros/deck_ui.gd")
 const Square = preload("res://scripts/square.gd")
 const Walker = preload("res://scripts/walker.gd")
 const TouchPad = preload("res://scripts/touch_pad.gd")
@@ -65,12 +66,7 @@ func backdrop() -> StyleBoxFlat:
 	return style
 
 func dress_button(node: Button) -> void:
-	for state in ["normal","hover","pressed","focus"]:
-		var style := StyleBoxFlat.new();style.set_corner_radius_all(7);style.set_border_width_all(1)
-		style.bg_color=Color("2b4e51") if state=="normal" else Color("3d6765")
-		style.border_color=Color("c7b17d") if state=="focus" else Color("6c8b7d")
-		if state=="focus":style.bg_color=Color.TRANSPARENT;style.set_border_width_all(2)
-		node.add_theme_stylebox_override(state,style)
+	Deck.button(node)
 
 func button(text: String, action: Callable) -> Button:
 	var node := Button.new();node.text=text;node.custom_minimum_size=Vector2(0,42)
@@ -154,11 +150,14 @@ func _ready() -> void:
 	speech.hide()
 	service_camera.set_cull_mask_value(Square.COUNTER_SIGN_LAYER,false)
 	add_child(service_camera)
-	root.add_child(panel);panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT);panel.offset_left=18;panel.offset_right=448;panel.offset_top=-211;panel.offset_bottom=211
-	var style := StyleBoxFlat.new();style.bg_color=Color("17272af5");style.border_color=Color("bba374");style.set_border_width_all(2);style.set_corner_radius_all(3)
-	style.content_margin_left=24;style.content_margin_right=24;style.content_margin_top=20;style.content_margin_bottom=20;panel.add_theme_stylebox_override("panel",style)
+	root.add_child(panel);root.resized.connect(func():if panel.visible:_fit_pause.call_deferred())
+	Deck.panel(panel,21,16)
 	var menu := VBoxContainer.new();menu.add_theme_constant_override("separation",8);panel.add_child(menu)
-	menu.add_child(label("FIELD MENU",12,Color("ffcf83")))
+	var category:=label("BAZAAR    /    PAUSED",13,Deck.AQUA)
+	menu.add_child(category)
+	Deck.heading(menu_title,"island",Deck.AQUA,26)
+	identity.add_theme_color_override("font_color",Deck.MUTED)
+	menu_body.add_theme_color_override("font_color",Deck.MUTED)
 	menu_title.add_theme_font_size_override("font_size",25);menu.add_child(menu_title)
 	identity.add_theme_font_size_override("font_size",12);menu.add_child(identity)
 	menu_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;menu_body.custom_minimum_size=Vector2(382,20);menu.add_child(menu_body)
@@ -183,6 +182,15 @@ func _ready() -> void:
 	resume=button("Continue exploring",hide_menu);menu.add_child(resume)
 	reconnect=button("Use my OctoFox OS character",func():visitor.reconnect();hide_menu());menu.add_child(reconnect)
 	quit_button=button("Leave Bazaar",leave_bazaar);menu.add_child(quit_button)
+	Deck.button(resume,"play");Deck.button(reconnect,"user",Deck.LILAC);Deck.button(quit_button,"exit",Deck.ROSE)
+	for item in [resume,reconnect,quit_button]:item.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	for toggle in [music_toggle,effects_toggle,sound]:
+		toggle.add_theme_font_size_override("font_size",15)
+		toggle.add_theme_color_override("font_color",Deck.MUTED)
+		toggle.add_theme_color_override("font_pressed_color",Deck.AQUA)
+		toggle.add_theme_stylebox_override("focus",Deck.frame(Color.TRANSPARENT,Deck.GOLD,2,0,6,2))
+	fov_slider.add_theme_stylebox_override("slider",Deck.frame(Deck.LINE,Deck.LINE,0,3,3,0))
+	fov_slider.add_theme_stylebox_override("grabber_area",Deck.frame(Deck.AQUA,Deck.AQUA,0,3,3,0))
 	if not smoke_mode:
 		var saved := ConfigFile.new()
 		if saved.load("user://bazaar-preferences.cfg")==OK:
@@ -201,7 +209,7 @@ func _ready() -> void:
 		root.add_child(festival);festival.closed.connect(hide_menu)
 	if world_kind!="station":
 		services=load("res://scripts/service_menu.gd").new()
-		services.square=square
+		services.square=square;services.cue=cue
 		if not personal:services.outfit_selected.connect(square.fitting_booth.select)
 		else:services.client.world_key="mika-island"
 		services.turn_model.connect(func(angle: float):if posing:visitor.anchor.rotate_y(angle))
@@ -258,13 +266,14 @@ func _ready() -> void:
 	cue.secondary_used.connect(func(_id:String):start_conversation())
 	cue.device_changed.connect(_device_changed)
 	_bind_key(dialogue.back,JOY_BUTTON_B,"Esc")
+	if festival:_bind_key(festival.back,JOY_BUTTON_B,"Esc")
 	_bind_key(dialogue.next,JOY_BUTTON_A,"F")
 	if services:_bind_key(services.close_button,JOY_BUTTON_B,"Esc")
 	_device_changed()
 	if smoke_mode:call_deferred("run_smoke")
 
 func _bind_key(button:Button,index:int,key:String) -> void:
-	for state in ["normal","hover","pressed"]:
+	for state in ["normal","hover","pressed","hover_pressed","disabled"]:
 		var style:StyleBox=button.get_theme_stylebox(state).duplicate()
 		style.content_margin_left=39;style.content_margin_right=10
 		button.add_theme_stylebox_override(state,style)
@@ -280,6 +289,7 @@ func _bind_key(button:Button,index:int,key:String) -> void:
 func _device_changed() -> void:
 	touch_actions.visible=cue.touch and not modal and not visitor.seated
 	if festival and festival.visible:festival.update_guidance()
+	if services and services.visible:services.update_guidance()
 	for old in hint.get_children():hint.remove_child(old);old.queue_free()
 	if cue.touch or hint_timeout<=0:return
 	for row in [["L3","Shift","Sprint"],["R3","C","Crouch"],[cue.button_name(Cue.JUMP_BUTTON),"Space","Jump"]]:
@@ -312,6 +322,7 @@ func update_counters(places: Array) -> void:
 		population.apply_stall_sellers(places)
 
 func show_menu(title := "Bazaar Island", detail := "Festival Park  /  Market district") -> void:
+	for part in hud_parts:part.hide()
 	if lab_button:
 		counter_tests.visible=FileAccess.file_exists(_counter_lab_path("Mika")) and FileAccess.file_exists(_counter_lab_path("Ren"))
 		var in_lab: bool=not services.client.endpoint_override.is_empty()
@@ -331,6 +342,15 @@ func show_menu(title := "Bazaar Island", detail := "Festival Park  /  Market dis
 		title=square.title() if personal else square.district(visitor.position)
 		detail=square.description() if personal else "Official island"
 	menu_title.text=title;menu_body.text=detail;panel.show();resume.grab_focus()
+	_fit_pause.call_deferred()
+
+func _fit_pause() -> void:
+	if not panel.visible:return
+	var area:=get_viewport().get_visible_rect().size
+	panel.size=Vector2(432,0).max(panel.get_combined_minimum_size())
+	var fit:=minf(1.0,(area.y-36)/panel.size.y)
+	panel.scale=Vector2.ONE*fit
+	panel.position=Vector2(22,(area.y-panel.size.y*fit)*.5).round()
 
 func _counter_lab_path(account: String) -> String:
 	return OS.get_environment("XDG_RUNTIME_DIR").path_join("traineros-counter-lab/"+account+"/sdk/endpoint.json")

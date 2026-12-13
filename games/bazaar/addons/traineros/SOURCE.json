@@ -20,10 +20,12 @@
   },
   "interaction": {
     "repository": "https://github.com/EriArk/OctoFox-OS",
-    "commit": "ca91686c0644860b631599e77a3e46b4db88298c",
+    "commit": "4c434538a4e63c8f1b3681f85364eb13cc66a6d9",
     "upstream": "sdk/godot",
     "files": {
-      "interaction_cue.gd": "c9f6a1014574a329a43c732890716d1b26ee5fcaa2fc7b806c57da9aa4a3ab6b"
+      "deck_ui.gd": "eb8d5d83d0027d477c774dffd8d1f8e03e474f7641b9aba820cd783178ae0439",
+      "panel_symbols.gd": "fd8f30bce833d899978d9395a98bf9cef6572101d4ac688d4f33a5cc780e3fa0",
+      "interaction_cue.gd": "e4a8c59acf93247056405de1bbf74db436355aebcdba2bb9aeb8570d368e9a3b"
     }
   }
 }

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const Deck = preload("res://addons/traineros/deck_ui.gd")
 ## Project the actual counter positions onto the orthographic park capture.
 const PLAN = preload("res://assets/market/park.png")
 const MAP_HEIGHT := 43.0
@@ -41,4 +42,5 @@ func arrange() -> void:
 
 func _draw() -> void:
 	var extent := Vector2(size.y * PLAN.get_width() / PLAN.get_height(), size.y)
-	draw_texture_rect(PLAN, Rect2((size-extent)*.5,extent), false,Color(.77,.82,.76))
+	draw_texture_rect(PLAN, Rect2((size-extent)*.5,extent), false,Color(.77,.86,.83))
+	draw_rect(Rect2((size-extent)*.5,extent),Deck.LINE,false,2)

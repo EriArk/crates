@@ -1,5 +1,10 @@
 # Bazaar — Festival market
 
+The shops, conversations, rental map, festival desk and pause menu share
+Ship Home's vector icons, colours and input badges. In the fitting room use
+the bumpers to turn. At Curios or the rental office they switch tabs.
+The on-screen controls stay available for mouse and touch.
+
 Open **Online → Bazaar → Festival Park** with your OctoFox account.
 Vale's park map shows the weekly rent. Choose a keeper and review the
 full price in OctoFox OS. At your counter select **List profile item**, pick the item in your bag,
