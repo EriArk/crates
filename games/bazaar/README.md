@@ -1,5 +1,9 @@
 # Bazaar — Festival market
 
+Outdoors the compass follows the camera. Landmark icons point to the market,
+the harbour, the garden and the arena. Inside a venue the compass hides.
+The pause control stays in the upper right.
+
 The shops, conversations, rental map, festival desk and pause menu share
 Ship Home's vector icons, colours and input badges. In the fitting room use
 the bumpers to turn. At Curios or the rental office they switch tabs.

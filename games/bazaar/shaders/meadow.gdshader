@@ -34,16 +34,18 @@ void fragment() {
     // A blade's back face should be as softly lit as its front, not a dark stripe.
     if (grass) NORMAL = normalize((VIEW_MATRIX * vec4(0.0,1.0,0.0,0.0)).xyz);
     float patch = 0.5 + 0.25*sin(world.x*0.53+world.z*0.31) + 0.25*sin(world.z*0.72-world.x*0.28);
-    vec3 turf = mix(meadow_dark,meadow_light,patch);
+    float shade=sin(world.x*.32+world.z*.15+TIME*.085)*sin(world.z*.36-TIME*.056);
+    vec3 turf = mix(meadow_dark,meadow_light,smoothstep(.13,.91,patch));
+    turf*=mix(vec3(.74,.86,.95),vec3(1.,1.,.95),.5+.5*shade);
     // COLOR selects the grassy rings while retaining the original sandy beach.
     float lawn = grass ? 1.0 : smoothstep(0.01,0.08,COLOR.g-COLOR.r);
     ALBEDO = mix(COLOR.rgb,turf,lawn);
     ALBEDO += vec3(0.055,0.065,0.025)*tip*detail;
     // Low contrast surface grain, band-limited before it becomes subpixel detail.
-    vec2 p=world.xz*110.0;
+    vec2 p=world.xz*24.0;
     float grain=sin(p.x+sin(p.y))*sin(p.y*1.37);
     float filtered=1.0-smoothstep(0.25,1.0,max(length(dFdx(p)),length(dFdy(p))));
-    if (!grass) ALBEDO*=1.0+grain*filtered*0.075;
+    if (!grass) ALBEDO*=1.0+grain*filtered*0.06;
     AO=grass ? mix(0.76,1.0,tip) : 1.0;
     AO_LIGHT_AFFECT=0.15;
     ROUGHNESS = 1.0;

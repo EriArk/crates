@@ -34,6 +34,16 @@ func run() -> void:
 	visitor.set_physics_process(false)
 	var descriptor:=OS.get_environment("BAZAAR_TEST_DESCRIPTOR")
 	if not descriptor.is_empty():visitor.appearance(JSON.parse_string(FileAccess.get_file_as_string(descriptor)))
+	var compass=world.compass
+	var view:=Camera3D.new();world.add_child(view)
+	compass.sync(view,Vector3.ZERO)
+	check(compass.bearing==0 and compass.offsets.size()==4,"Compass shows the park landmarks")
+	view.rotation.y=-PI*.5
+	compass.sync(view,Vector3.ZERO)
+	check(compass.bearing==90,"Camera east is east on the compass")
+	compass.sync(view,Vector3(210,0,0))
+	check(compass.offsets==PackedInt32Array([999,999,999,999]),"Indoor cameras have no misleading exterior markers")
+	view.free()
 	var cue=world.cue
 	cue.read_remap({},"")
 	var stall:Dictionary=world.square.stall_layout(2)

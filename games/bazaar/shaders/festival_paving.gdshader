@@ -24,5 +24,11 @@ void fragment(){
     float bevel=1.-smoothstep(.02,.048+aa,min(edge.x,edge.y));
     ALBEDO=mix(stone,inlay,trim)*(1.-.23*mortar+.055*bevel)*(1.-.32*contact-.4*basin);
     ALBEDO=mix(ALBEDO,vec3(.84,.65,.39),inner);
-    ROUGHNESS=0.94;
+    // Warm spill from the two strings of lanterns, with no local light pass.
+    vec2 pool=vec2(mod(ground.x+.68,1.36)-.68,abs(ground.y)-17.);
+    float lamp=max(0.,1.-dot(pool,pool)*.48)*(1.-smoothstep(6.8,7.9,abs(ground.x)));
+    EMISSION=vec3(.085,.039,.009)*lamp*lamp;
+    float cloud=sin(ground.x*.32+ground.y*.15+TIME*.085)*sin(ground.y*.36-TIME*.056);
+    ALBEDO*=.93+.07*cloud;
+    ROUGHNESS=0.86;
 }

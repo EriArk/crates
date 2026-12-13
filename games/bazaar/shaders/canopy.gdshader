@@ -14,7 +14,7 @@ void vertex(){
     weights = n*n;
     float sun = smoothstep(-.7,1.,dot(n,vec3(-.58,.71,.40)));
     float top = smoothstep(.51,1.24,VERTEX.y);
-    vec3 wash = mix(vec3(.60,.71,.78),vec3(1.13,1.06,.91),.48*sun+.52*top);
+    vec3 wash = mix(vec3(.44,.60,.75),vec3(1.17,1.08,.88),.48*sun+.52*top);
     dye = COLOR.rgb * wash + vec3(.092,.065,.025)*sun*top;
 }
 void fragment(){
@@ -23,5 +23,7 @@ void fragment(){
                      texture(leaves,canopy_pos.xz).r,texture(leaves,canopy_pos.xy).r);
     float clusters = dot(leaf,weights);
     float tip = smoothstep(.55,.76,clusters);
-    ALBEDO = dye*(.86+.22*clusters)+vec3(.092,.091,.046)*tip;
+    float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+    ALBEDO = dye*(.78+.32*clusters)+vec3(.11,.10,.055)*tip;
+    ALBEDO += vec3(.12,.085,.025)*rim*smoothstep(.34,.68,clusters);
 }

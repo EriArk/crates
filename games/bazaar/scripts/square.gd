@@ -119,6 +119,10 @@ func text3d(text: String, at: Vector3, pixel := 0.013, parent: Node3D = self, ya
 	var label := Label3D.new();label.text=text;label.font_size=44;label.pixel_size=pixel
 	label.modulate=Color("fff1c9");label.outline_modulate=Color("243e3c");label.outline_size=3
 	label.position=at;label.rotation.y=yaw;parent.add_child(label)
+	# Skip lettering when its cap height projects to only a few pixels.
+	label.visibility_range_end=clampf(pixel*3600.,18.,58.)
+	label.visibility_range_end_margin=2.
+	label.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return label
 
 var paved_areas: Array[Rect2] = []
@@ -352,12 +356,12 @@ func _ready() -> void:
 	atmosphere.set_shader_parameter("coast",preload("res://assets/sky/archipelago.jpg"))
 	sky.sky_material=atmosphere;env.environment.sky=sky;env.environment.background_mode=Environment.BG_SKY
 	env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color=Color("cadbec");env.environment.ambient_light_energy=0.47
+	env.environment.ambient_light_color=Color("bed4ed");env.environment.ambient_light_energy=0.43
 	env.environment.fog_enabled=true;env.environment.fog_mode=Environment.FOG_MODE_DEPTH
 	env.environment.fog_depth_begin=28;env.environment.fog_depth_end=140
 	env.environment.fog_density=0.35;env.environment.fog_light_color=Color("b8dbdc");env.environment.fog_sky_affect=0.0
 	var sun := DirectionalLight3D.new();sun.rotation_degrees=Vector3(-38,-54,0);sun.light_color=Color("ffe2b7")
-	sun.light_energy=0.76;sun.shadow_enabled=true
+	sun.light_energy=0.82;sun.shadow_enabled=true
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_split_1=.33;sun.directional_shadow_max_distance=48
 	add_child(sun)
@@ -389,7 +393,11 @@ func batch_static_props() -> void:
 		for part:MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
 			# Props can be nested. Never submit an already absorbed child twice.
 			if not part.visible:continue
-			var cell := Vector2i(floori(part.global_position.x/24),floori(part.global_position.z/24))
+			# Centre cells on the plaza. Keep the four shop interiors in separate cells.
+			var cell := Vector2i(roundi(part.global_position.x/32),roundi(part.global_position.z/32))
+			# Keep the harbor behind the last festival stalls out of the same batch.
+			if part.global_position.z>37:cell.y=2
+			if part.global_position.x>180:cell=Vector2i(100+roundi((part.global_position.x-210)/20),0)
 			var mat:=part.material_override
 			var dye:=Color.WHITE
 			if plain.has(mat):
@@ -399,18 +407,21 @@ func batch_static_props() -> void:
 			var extent:Vector3=(part.global_transform*part.get_aabb()).size
 			if extent.length_squared()<.42 or mat==paving:
 				shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var key := [part.mesh,cell,shadow,mat]
-			if not groups.has(key):groups[key]={"mesh":part.mesh,"shadow":shadow,"material":mat,"cell":cell,"transforms":[],"dyes":[]}
+			var mesh:=part.mesh
+			if mat==paint and mesh==dressing.meshes["box"]:mesh=block_mesh
+			var key := [mesh,cell,shadow,mat]
+			if not groups.has(key):groups[key]={"mesh":mesh,"shadow":shadow,"material":mat,"cell":cell,"transforms":[],"dyes":[]}
 			var group:Dictionary=groups[key]
 			group.transforms.append(part.global_transform)
 			if mat==paint:group.dyes.append(dye)
 			part.hide()
 	for group in groups.values():
 		var node := MultiMeshInstance3D.new();add_child(node)
-		node.position=Vector3(group.cell.x*24+12,0,group.cell.y*24+12)
+		if group.cell.x>=100:node.position=Vector3(210+(group.cell.x-100)*20,0,0)
+		else:node.position=Vector3(group.cell.x*32,0,group.cell.y*32)
 		node.cast_shadow=group.shadow;node.material_override=group.material;node.visibility_range_end=110
 		if group.mesh==lantern_halo:
-			node.visibility_range_end=42
+			node.visibility_range_end=38
 			node.extra_cull_margin=.85
 		var batch := MultiMesh.new()
 		batch.transform_format=MultiMesh.TRANSFORM_3D

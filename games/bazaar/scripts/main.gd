@@ -42,7 +42,7 @@ var fov_label: Label
 var sound: CheckButton
 var reconnect: Button
 var quit_button: Button
-var compass: Label
+var compass:=preload("res://scripts/park_compass.gd").new()
 var touch_actions: HBoxContainer
 var speech := Label.new()
 var speech_position := Vector3.ZERO
@@ -109,20 +109,31 @@ func _ready() -> void:
 	root.add_child(touch_pad);touch_pad.move_changed.connect(func(value: Vector2):visitor.touch_move=value)
 	touch_pad.look_changed.connect(visitor.look)
 	# Small map/location corner; the view and contextual interaction stay central.
-	var location := VBoxContainer.new();root.add_child(location);location.position=Vector2(22,18)
+	var location := VBoxContainer.new();root.add_child(location);location.position=Vector2(64,14)
 	location.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	district_label=label("Festival Park",20);location.add_child(district_label)
-	place_caption=label("MIKA’S ISLAND  /  BEACH MARKET" if world_kind=="island" else "EMPTY STARTING SQUARE  /  LOCAL ALPHA" if personal else "BAZAAR ISLAND  /  ALPHA",10,Color("dfcfab"))
+	district_label=label("Festival Park",22);location.add_child(district_label)
+	district_label.add_theme_constant_override("outline_size",4)
+	district_label.add_theme_color_override("font_outline_color",Color("0b2431d0"))
+	location.draw.connect(func():
+		var badge:=PackedVector2Array([Vector2(-26,1),Vector2(-8,22),Vector2(-26,43),Vector2(-44,22),Vector2(-26,1)])
+		location.draw_colored_polygon(badge,Color("0b2431da"))
+		location.draw_polyline(badge,Deck.GOLD,1.75,true)
+		Deck.Icons.draw(location,"pin",Vector2(-26,22),23,Deck.AQUA))
+	place_caption=label("MIKA’S ISLAND  /  BEACH MARKET" if world_kind=="island" else "EMPTY STARTING SQUARE  /  LOCAL ALPHA" if personal else "BAZAAR ISLAND  /  ALPHA",12,Deck.GOLD)
 	location.add_child(place_caption)
-	compass=label("N",13);root.add_child(compass)
-	compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP);compass.position.y=18
-	compass.name="Compass";compass.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	place_caption.add_theme_constant_override("outline_size",3)
+	place_caption.add_theme_color_override("font_outline_color",Color("0b2431dc"))
+	root.add_child(compass)
+	if not personal:compass.set_park(square)
 	var pause_button := button("",func():show_menu());root.add_child(pause_button)
 	pause_button.focus_mode=Control.FOCUS_NONE
 	pause_button.tooltip_text="Menu"
+	pause_button.flat=true
 	pause_button.draw.connect(func():
 		var c:=pause_button.size*.5
-		for offset in [-6,0,6]:pause_button.draw_line(c+Vector2(-9,offset),c+Vector2(9,offset),Color("f4efdd"),2,true))
+		pause_button.draw_circle(c,19,Color("0b24319e"),true,-1,true)
+		pause_button.draw_arc(c,19,0,TAU,36,Deck.AQUA if pause_button.is_hovered() else Color("fff4dfae"),1.5,true)
+		for x in [-3,3]:pause_button.draw_line(c+Vector2(x,-7),c+Vector2(x,7),Deck.INK,3.2,true))
 	pause_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);pause_button.offset_left=-62;pause_button.offset_right=-18;pause_button.offset_top=18;pause_button.offset_bottom=58
 	root.add_child(hint)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -478,8 +489,10 @@ func frame_service(kind: String, slot: int) -> void:
 	service_camera.make_current()
 
 func _process(_delta: float) -> void:
-	if compass!=null:compass.text=["N","W","S","E"][posmod(roundi(visitor.yaw/(PI/2)),4)]
-	district_label.text=square.district(visitor.position)
+	if not modal:
+		var camera:=get_viewport().get_camera_3d()
+		if camera:compass.sync(camera,visitor.position)
+		district_label.text=square.district(visitor.position)
 	if modal:
 		if posing:
 			var control: Control=services.attention_control()
