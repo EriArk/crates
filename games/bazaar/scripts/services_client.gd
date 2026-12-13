@@ -48,7 +48,7 @@ func read(method: String, args: Dictionary={}) -> bool:
 	_request(method,args);pending[str(serial)].deadline=Time.get_ticks_msec()+20000;return true
 func _packet(packet: Dictionary) -> void:
 	if packet.has("event"):
-		if packet.event in ["host.stopping","context.revoked"]:_fail("TrainerOS account changed. Reconnect to refresh services.")
+		if packet.event in ["host.stopping","context.revoked"]:_fail("OctoFox OS account changed. Reconnect to refresh services.")
 		return
 	var id: String=packet.get("id","")
 	if not pending.has(id):_fail("Unexpected service response");return
@@ -59,11 +59,11 @@ func _packet(packet: Dictionary) -> void:
 	var result=packet.get("result")
 	if not result is Dictionary:_fail("Invalid service response");return
 	if method=="hello":
-		if result.get("capabilities",{}).get("bazaar.read")!=1:_fail("This TrainerOS build has no Bazaar services yet.");return
+		if result.get("capabilities",{}).get("bazaar.read")!=1:_fail("This OctoFox OS build has no Bazaar services yet.");return
 		has_counter=result.get("capabilities",{}).get("bazaar.counter")==1
 		has_festival=result.get("capabilities",{}).get("bazaar.festival")==1
 		has_checkout=result.get("capabilities",{}).get("bazaar.checkout")==1
 		profile_id=result.get("context",{}).get("profile","")
-		if profile_id.is_empty():_fail("Choose a TrainerOS profile first.");return
+		if profile_id.is_empty():_fail("Choose a OctoFox OS profile first.");return
 		ready_for_reads=true;connected.emit()
 	else:snapshot.emit(method,result)

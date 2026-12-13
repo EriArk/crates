@@ -52,7 +52,8 @@ func _ready() -> void:
 	client.app_id="org.traineros.bazaar"
 	client.appearance_changed.connect(appearance)
 	client.unavailable.connect(clear_identity)
-	add_child(client);identity_changed.emit("Guest · connecting to TrainerOS")
+	client.unavailable.connect(retry_initial_connection)
+	add_child(client);identity_changed.emit("Guest · connecting to OctoFox OS")
 	_connect_after_draw.call_deferred()
 
 func _connect_after_draw() -> void:
@@ -62,10 +63,22 @@ func _connect_after_draw() -> void:
 	if is_inside_tree() and not client.active:
 		client.connect_host()
 
+var can_retry_startup:=true
+
+func retry_initial_connection(reason: String) -> void:
+	# On a cold GPU the first frame can take longer than the SDK hello deadline.
+	# Retry once before a profile is bound. Never retry an account revocation.
+	if not can_retry_startup or not client.endpoint_override.is_empty():return
+	if reason not in ["OctoFox OS disconnected","OctoFox OS response timed out","OctoFox OS connection timed out"]:return
+	can_retry_startup=false
+	await get_tree().create_timer(.5).timeout
+	if is_inside_tree() and not client.active and not is_instance_valid(visual):client.connect_host()
+
 func reconnect() -> void:
 	clear_identity("reconnecting");client.connect_host()
 
 func appearance(description: Dictionary) -> void:
+	can_retry_startup=false
 	if is_instance_valid(visual) and visual.profile_id==description.get("profile","") \
 			and visual.appearance_revision==description.get("revision","") \
 			and appearance_hash==description.get("sha256",""):return
@@ -82,7 +95,7 @@ func appearance(description: Dictionary) -> void:
 	locomotion=Locomotion.new();add_child(locomotion)
 	if not locomotion.bind(visual):locomotion.queue_free();locomotion=null
 	camera_scale=1.8*clampf(visual.eye_height/0.8,0.85,1.15);update_camera_size()
-	identity_changed.emit("Your TrainerOS character")
+	identity_changed.emit("Your OctoFox OS character")
 	print("Bazaar profile character ready")
 
 func clear_identity(_reason: String) -> void:

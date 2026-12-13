@@ -184,7 +184,7 @@ func _ready() -> void:
 	sound=CheckButton.new();sound.text="Fountain";sound.button_pressed=true;sound.custom_minimum_size.y=32
 	sound.toggled.connect(func(enabled: bool):if not personal:square.life.set_sound(enabled,modal));mixer.add_child(sound);sound.visible=not personal
 	resume=button("Continue exploring",hide_menu);menu.add_child(resume)
-	reconnect=button("Use my TrainerOS character",func():visitor.reconnect();hide_menu());menu.add_child(reconnect)
+	reconnect=button("Use my OctoFox OS character",func():visitor.reconnect();hide_menu());menu.add_child(reconnect)
 	quit_button=button("Leave Bazaar",leave_bazaar);menu.add_child(quit_button)
 	if not smoke_mode:
 		var saved := ConfigFile.new()
@@ -308,6 +308,7 @@ func hide_menu() -> void:
 	visitor.attend(null)
 	visitor.camera.make_current()
 	visitor.anchor.show()
+	if not personal:square.fitting_booth.fill.hide()
 	if posing:
 		square.fitting_booth.leave()
 		posing=false
@@ -395,7 +396,10 @@ func frame_service(kind: String, slot: int) -> void:
 			square.fitting_booth.enter(visitor)
 			target=square.fitting_booth.global_position+Vector3.UP*1.15
 			visitor.anchor.rotation.y=atan2(toward.x,toward.z)
-		else:target=Vector3(visitor.position.x,1.0,-3.45)
+		else:
+			square.fitting_booth.fill.show()
+			toward=Vector3(0,0,1)
+			target=Vector3(210 if kind=="tea" else 250,1.21,-3.45)
 	var right := Vector3.UP.cross(toward).normalized()
 	var offset := right * (1.46 if kind=="stall" else 1.12)
 	service_camera.global_position=target+toward*3.25+Vector3.UP*.38+offset

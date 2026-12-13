@@ -86,6 +86,7 @@ func _ready() -> void:
 func open(kind: String) -> void:
 	world.visitor.anchor.hide()
 	mode=kind
+	if kind in ["arena","golf_online"] and not cup.active:cup.connect_host()
 	var compact:=kind in ["gallery","rings"]
 	var controls:Container=compact_row if compact else column
 	if info.get_parent()!=controls:

@@ -3,6 +3,10 @@ extends SceneTree
 
 class TicketFixture extends "res://scripts/festival_wallet.gd":
 	var attempts:=0
+	var orders: Array[Dictionary]=[]
+	func checkout(args: Dictionary) -> bool:
+		orders.append(args)
+		return true
 	func read(method: String, _args: Dictionary={}) -> bool:
 		if method=="bazaar.festival.attempt":attempts+=1
 		return true
@@ -150,5 +154,21 @@ func run() -> void:
 	check(not desk.join.visible or desk.join.disabled,"Online entry requires a pair")
 	desk.open("golf_local")
 	check(desk.local_pid<0 and desk.wallet.game=="golf_local","Local pair needs a ticket before launch")
+	var previous:=OS.get_environment("TRAINEROS_FESTIVAL_GOLF")
+	OS.set_environment("TRAINEROS_FESTIVAL_GOLF","/does-not-exist/fixture-golf")
+	desk.wallet.ready_for_reads=true
+	desk.wallet._received("bazaar.festival",{"game":"golf_local","price":10,"payments_available":true})
+	desk._play()
+	check(desk.play.disabled and desk.wallet.orders.is_empty(),"Missing Pocket Golf blocks payment")
+	if previous.is_empty():OS.unset_environment("TRAINEROS_FESTIVAL_GOLF")
+	else:OS.set_environment("TRAINEROS_FESTIVAL_GOLF",previous)
+	desk.open("rings")
+	desk.wallet.ready_for_reads=true
+	desk.wallet._received("bazaar.festival",{"game":"rings","price":10,"payments_available":true})
+	desk._play()
+	check(desk.wallet.orders==[{"action":"festival","game":"rings","price":10}],"One reviewed Wanage ticket")
+	desk.wallet._received("bazaar.festival",snapshot_for("rings",[],3))
+	desk.wallet.buy()
+	check(desk.wallet.orders.size()==1,"Resume an open ticket without another checkout")
 	print("FESTIVAL integration failures=",failures)
 	await world.leave_bazaar(1 if failures else 0)

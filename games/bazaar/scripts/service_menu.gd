@@ -21,7 +21,7 @@ var seller := 0
 var note: Label
 const INITIAL_ASK := 25
 var receipt_message := ""
-var status := "Connect to TrainerOS to check rentals and trading."
+var status := "Connect to OctoFox OS to check rentals and trading."
 var square
 var shelf: ScrollContainer
 var inspector: ScrollContainer
@@ -188,7 +188,7 @@ func failed(method: String, reason: String) -> void:
 	if finish_queued():return
 	if not visible or request_view!=view_serial:return
 	loading=false;server_items=[];goods_confirmed=false;next_page=""
-	status={"sign_in_required":"Sign in to your TrainerOS account to use Bazaar services.","world_not_configured":"Stall rentals are not open on this island yet.","backend_unavailable":"Server unavailable. Availability and balances cannot be confirmed.","unsupported_bazaar_read":"This TrainerOS version does not support the requested service."}.get(reason,"Service unavailable · "+reason)
+	status={"sign_in_required":"Sign in to your OctoFox OS account to use Bazaar services.","world_not_configured":"Stall rentals are not open on this island yet.","backend_unavailable":"Server unavailable. Availability and balances cannot be confirmed.","unsupported_bazaar_read":"This OctoFox OS version does not support the requested service."}.get(reason,"Service unavailable · "+reason)
 	if_visible_render()
 func received(method: String, value: Dictionary) -> void:
 	# World and offers belong to this connection; per-page replies also need the

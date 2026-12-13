@@ -62,4 +62,4 @@ func run() -> void:
 	walker.clear_identity("test");scene._process(0)
 	check(walker.fallback.visible and walker.appearance_hash.is_empty(),"Revocation clears face and digest")
 	print("BAZAAR_SDK_FACE ",JSON.stringify({"pass":failures.is_empty(),"failures":failures}))
-	scene.queue_free();await process_frame;await process_frame;quit(0 if failures.is_empty() else 1)
+	await scene.leave_bazaar(0 if failures.is_empty() else 1)

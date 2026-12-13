@@ -4,7 +4,7 @@ signal other_toss(at: Vector2)
 signal state_changed
 var available := false
 var snapshot: Dictionary = {}
-var message := "Connecting to TrainerOS…"
+var message := "Connecting to OctoFox OS…"
 var poll := 0.0
 var queued_action := ""
 
@@ -19,8 +19,10 @@ func _ready() -> void:
 	_connect_after_draw.call_deferred()
 
 func _connect_after_draw() -> void:
-	if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
-	connect_host()
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		await get_tree().process_frame
+	if not active:connect_host()
 
 func toss(at: Vector2) -> void:
 	if available and pending.size()<3:
@@ -47,7 +49,7 @@ func _packet(packet: Dictionary) -> void:
 	if packet.has("event"):
 		if packet.event=="festival.ring":
 			other_toss.emit(Vector2(packet.get("x",0),packet.get("z",0))/100.0)
-		if packet.event in ["context.revoked","host.stopping"]:_fail("TrainerOS session ended.")
+		if packet.event in ["context.revoked","host.stopping"]:_fail("OctoFox OS session ended.")
 		return
 	var id:String=packet.get("id","")
 	if not pending.has(id):_fail("Unexpected festival reply.");return
@@ -62,7 +64,7 @@ func _packet(packet: Dictionary) -> void:
 	if not result is Dictionary:_fail("Invalid festival reply.");return
 	if method=="hello":
 		available=result.get("capabilities",{}).get("bazaar.cup")==1
-		message="" if available else "Online registration needs a festival-enabled TrainerOS host."
+		message="" if available else "Online registration needs a festival-enabled OctoFox OS host."
 	elif result.has("members"):
 		if result==snapshot:return
 		snapshot=result

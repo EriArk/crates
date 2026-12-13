@@ -248,8 +248,9 @@ func shop(title: String, at: Vector3, yaw: float, index: int) -> void:
 		var light := OmniLight3D.new();light.position=center+Vector3(0,3.3,0);light.omni_range=10;light.light_color=Color("ffe3b7");light.light_energy=1.1;add_child(light)
 	for x in [-5,5]:block(center+Vector3(x,2,0),Vector3(0.25,4,10),"e6d4ae")
 	for z in [-5,5]:block(center+Vector3(0,2,z),Vector3(10,4,0.25),"c7b18d")
-	text3d(title,center+Vector3(0,2.7,-4.7),0.013)
-	text3d("RENTALS · NPC SELLERS" if index==3 else "CLOTHING  /  FITTING ROOM" if index==1 else "INTERIOR PREVIEW · NO PURCHASES",center+Vector3(0,2.25,-4.7),0.006)
+	var signs:=["MEALS  /  TAKEAWAY","CLOTHING  /  FITTING ROOM","SHIP SUPPLIES  /  PROFILE SCENES","RENTALS  /  KEEPERS"]
+	text3d(title,center+Vector3(0,2.35,-4.72),0.008)
+	text3d(signs[index],center+Vector3(0,2.02,-4.72),0.004)
 	block(center+Vector3(0,0.38,-2.5),Vector3(6,0.76,0.9),"896343")
 	for side in [-1,1]:
 		lantern(center+Vector3(side*3.8,2.8,-3.9),"edc178")

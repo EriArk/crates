@@ -95,7 +95,7 @@ func merchant(species: String, at: Vector3, yaw: float, title: String, detail: S
 	actor.merge({"route":[],"wait":0.0,"cooldown":float(residents.size())*1.7,"gesture":0.0,"home_yaw":yaw,"speed":0.0})
 	residents.append(actor)
 	actor.player.seek(fmod(residents.size()*0.43,actor.player.current_animation_length),true)
-	world.destinations.append({"title":"Meet "+title,"detail":detail+"\nNPC merchant · Trading is still in development. No items or Sparks change.","position":approach,"attention":at+Vector3.UP*1.12,"greeting":true,"actor":actor})
+	world.destinations.append({"title":"Meet "+title,"detail":detail,"position":approach,"attention":at+Vector3.UP*1.12,"greeting":true,"actor":actor})
 
 func pedestrian(speaker: String, species: String, route: Array[Vector3], start: int, speed: float) -> void:
 	var actor := figure(species,ground(route[start]),0.45 if species=="Bunny" else 0.48 if species=="Yeti" else 0.46)
@@ -119,7 +119,7 @@ func setup(owner_world: Node3D, visitor: Node3D) -> void:
 		merchant(["Chef_Female","Yeti","Bunny","Kimono_Female","OldClassy_Male","Witch"][n],ground(layout.seller),layout.yaw,names[n],descriptions[n],layout.approach)
 		n+=1
 	for i in 3:
-		merchant(["Chef_Female","Kimono_Female","Wizard"][i],Vector3(210+i*20,0.055,-3.45),0,["Moss","Wisp","Rook"][i],["Moss will welcome visitors to the tea shop.","Wisp is preparing the tailor's workbench.","Rook is arranging curious finds."][i],Vector3(210+i*20,0,-1.65))
+		merchant(["Chef_Female","Kimono_Female","Wizard"][i],Vector3(210+i*20,.055 if i==1 else .235,-3.45),0,["Moss","Wisp","Rook"][i],["Moss serves takeaway meals.","Wisp lets you try on every outfit for free.","Rook sells ship supplies and profile scenes."][i],Vector3(210+i*20,0,-1.65))
 	var park: Array[Vector3]=[Vector3(-3.6,0,19),Vector3(-3.6,0,-19),Vector3(3.6,0,-19),Vector3(3.6,0,19)]
 	for i in 4:pedestrian(["Nell","Clover","Finn","Lumi"][i],["Casual_Female","Bunny","Casual_Male","Yeti"][i],park,i,0.68)
 	var town: Array[Vector3]=[Vector3(42,0,-27),Vector3(51,0,-27),Vector3(51,0,-13),Vector3(42,0,-13)]

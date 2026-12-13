@@ -138,9 +138,24 @@ func room(center: Vector3, index: int) -> void:
 	piece("orb",center+Vector3(-0.50,0.9,4.72),Vector3.ONE*0.10,"d7b36e")
 	# Lower worktop suits the shared chibi-sized visitor.
 	piece("box",center+Vector3(0,0.82,-2.5),Vector3(6.2,0.12,1.05),"c4a477")
+	if index in [0,2]:
+		# Brass-edged sign and a small raised floor behind the deep counter.
+		piece("box",center+Vector3(0,2.16,-4.84),Vector3(2.84,.81,.05),"c5985f")
+		piece("box",center+Vector3(0,2.16,-4.8),Vector3(2.77,.74,.05),color)
+		piece("box",center+Vector3(0,.13,-3.48),Vector3(2.6,.21,1.1),"896343")
+		piece("box",center+Vector3(0,.885,-2.5),Vector3(4.6,.01,.80),color)
+		for side in [-1,1]:
+			world.lantern(center+Vector3(side*1.69,2.05,-4.18),"edc178")
+			for i in 4:
+				piece("box",center+Vector3(side*(1.55+i*.18),1.43,-4.81),Vector3(.13,2.78,.07),"936b4d")
 	if index==0:
 		for x in [-2.5,2.5]:table(center+Vector3(x,0,0))
-		for i in 5:jar(center+Vector3(-1.5+i*0.72,0.9,-2.5),"71927a",1.0)
+		for side in [-1,1]:
+			for i in 3:jar(center+Vector3(side*(.91+i*.34),.89,-2.64),["619a87","b97456","d4a253"][i],.87)
+		cup(center+Vector3(.55,.89,-2.31))
+		piece("round",center+Vector3(-.60,.91,-2.37),Vector3(.46,.04,.46),"e9d4ad")
+		for i in 3:piece("round",center+Vector3(-.60,.957+i*.055,-2.37),Vector3(.32,.055,.32),"e3a55d" if i%2==0 else "bd7448")
+		piece("box",center+Vector3(-.61,1.11,-2.37),Vector3(.115,.044,.1),"ffe39b",.4)
 	elif index==1:
 		for x in [-3.8,-2.8]:piece("box",center+Vector3(x,1.0,-0.4),Vector3(0.08,2,0.08),"9b7b55")
 		piece("box",center+Vector3(-3.3,2.0,-0.4),Vector3(1.25,0.08,0.08),"9b7b55")
@@ -162,7 +177,13 @@ func room(center: Vector3, index: int) -> void:
 			piece("orb",p+Vector3(0,1.08,0),Vector3.ONE*0.62,"7db1b3")
 			var ring := piece("ring",p+Vector3(0,1.08,0),Vector3.ONE*0.9,"c5a467");ring.rotation.x=0.65
 			world.collider(self,p+Vector3(0,0.4,0),Vector3(0.85,0.8,0.85))
-		for i in 6:piece("box",center+Vector3(-1.7+i*0.55,1.04,-2.5),Vector3(0.16,0.3+(i%2)*0.12,0.3),["789b8f","b28472","c4ac7e"][i%3])
+		for side in [-1,1]:
+			for i in 3:
+				var socket:=center+Vector3(side*(.78+i*.38),.90,-2.52)
+				piece("round",socket+Vector3.UP*.02,Vector3(.30,.055,.30),"c4ac7e")
+				piece("round",socket+Vector3.UP*.17,Vector3(.19,.26,.19),["7fc5c0","df9072","9d9bce"][i])
+				piece("round",socket+Vector3.UP*.31,Vector3(.218,.04,.218),"f9daa6")
+				piece("box",socket+Vector3(0,.175,.095),Vector3(.043,.14,.02),"fff2d7")
 		crate(center+Vector3(3.5,0,-3.4))
 	for side in [-1,1]:
 		for i in 3:jar(center+Vector3(side*3.8+(i-1)*0.35,1.67,-3.8),color,0.8)
