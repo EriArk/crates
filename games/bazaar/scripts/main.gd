@@ -6,7 +6,11 @@ const TouchPad = preload("res://scripts/touch_pad.gd")
 const Lines = preload("res://scripts/resident_lines.gd")
 var audio = preload("res://scripts/market_audio.gd").new()
 var dialogue = preload("res://scripts/conversation.gd").new()
-var talk: Button
+const Cue = preload("res://scripts/market_cue.gd")
+var cue := Cue.new()
+var talk := cue.secondary
+var hint := HBoxContainer.new()
+var hint_timeout:=12.0
 var music_toggle := CheckButton.new()
 var effects_toggle := CheckButton.new()
 var shown_sellers := {}
@@ -27,7 +31,7 @@ var island_visit
 var festival_lab_button: Button
 var lab_button: Button
 var district_label: Label
-var prompt := Button.new()
+var prompt := cue.bubble
 var panel := PanelContainer.new()
 var menu_title := Label.new()
 var menu_body := Label.new()
@@ -117,12 +121,17 @@ func _ready() -> void:
 	compass=label("N",13);root.add_child(compass)
 	compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP);compass.position.y=18
 	compass.name="Compass";compass.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var pause_button := button("☰",func():show_menu());root.add_child(pause_button)
+	var pause_button := button("",func():show_menu());root.add_child(pause_button)
 	pause_button.focus_mode=Control.FOCUS_NONE
-	pause_button.tooltip_text="Menu · Esc / Start"
+	pause_button.tooltip_text="Menu"
+	pause_button.draw.connect(func():
+		var c:=pause_button.size*.5
+		for offset in [-6,0,6]:pause_button.draw_line(c+Vector2(-9,offset),c+Vector2(9,offset),Color("f4efdd"),2,true))
 	pause_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);pause_button.offset_left=-62;pause_button.offset_right=-18;pause_button.offset_top=18;pause_button.offset_bottom=58
-	var hint := label("Shift / LB  Sprint     C / R3  Crouch     Space / X  Jump",11,Color("eee4ce"))
-	root.add_child(hint);hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT);hint.offset_left=22;hint.offset_top=-30;hint.offset_bottom=-12
+	root.add_child(hint)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	hint.offset_left=18;hint.offset_top=-46;hint.offset_bottom=-12
+	hint.add_theme_constant_override("separation",6)
 	hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	# Touch actions share the same motor flags as physical input. Show on touch,
 	# hide on pad/keyboard; no permanent wall of desktop controls over the world.
@@ -133,18 +142,6 @@ func _ready() -> void:
 	touch_actions.add_child(button("Crouch",func():visitor.crouch_toggle=not visitor.crouch_toggle))
 	touch_actions.add_child(button("Jump",func():visitor.jump_requested=true))
 	touch_actions.hide()
-	var hint_timer := get_tree().create_timer(12.0)
-	hint_timer.timeout.connect(func():if is_instance_valid(hint):hint.hide())
-	dress_button(prompt);prompt.add_theme_font_size_override("font_size",17);prompt.text="Inspect";prompt.custom_minimum_size=Vector2(230,44);root.add_child(prompt)
-	prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM);prompt.offset_left=-150;prompt.offset_right=150;prompt.offset_top=-76;prompt.offset_bottom=-32
-	prompt.pressed.connect(inspect_spot)
-	prompt.focus_mode = Control.FOCUS_NONE
-	talk = button("T / Y  ·  Talk", start_conversation)
-	root.add_child(talk)
-	talk.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	talk.offset_left=-86;talk.offset_right=86;talk.offset_top=-127;talk.offset_bottom=-83
-	talk.focus_mode = Control.FOCUS_NONE
-	talk.hide()
 	hud_parts=[location,compass,pause_button,hint]
 	root.add_child(speech)
 	speech.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -255,7 +252,52 @@ func _ready() -> void:
 		services.client.unavailable.connect(func(_reason: String):update_counters([]))
 		services.client.read_failed.connect(func(method: String, _reason: String):
 			if method=="bazaar.world":update_counters([]))
+	# Observe the active device before the dialogue or festival consumes the event.
+	root.add_child(cue)
+	cue.used.connect(func(_id:String):inspect_spot())
+	cue.secondary_used.connect(func(_id:String):start_conversation())
+	cue.device_changed.connect(_device_changed)
+	_bind_key(dialogue.back,JOY_BUTTON_B,"Esc")
+	_bind_key(dialogue.next,JOY_BUTTON_A,"F")
+	if services:_bind_key(services.close_button,JOY_BUTTON_B,"Esc")
+	_device_changed()
 	if smoke_mode:call_deferred("run_smoke")
+
+func _bind_key(button:Button,index:int,key:String) -> void:
+	for state in ["normal","hover","pressed"]:
+		var style:StyleBox=button.get_theme_stylebox(state).duplicate()
+		style.content_margin_left=39;style.content_margin_right=10
+		button.add_theme_stylebox_override(state,style)
+	var icon:=Cue.Badge.new()
+	button.add_child(icon);icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	icon.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	icon.offset_left=7;icon.offset_right=33
+	icon.offset_top=-13;icon.offset_bottom=13
+	var sync:=func():icon.update_icon(cue.button_name(cue.physical_face(index)) if cue.gamepad else key,cue.gamepad,cue.touch)
+	cue.device_changed.connect(sync)
+	sync.call()
+
+func _device_changed() -> void:
+	touch_actions.visible=cue.touch and not modal and not visitor.seated
+	if festival and festival.visible:festival.update_guidance()
+	for old in hint.get_children():hint.remove_child(old);old.queue_free()
+	if cue.touch or hint_timeout<=0:return
+	for row in [["L3","Shift","Sprint"],["R3","C","Crouch"],[cue.button_name(Cue.JUMP_BUTTON),"Space","Jump"]]:
+		if cue.gamepad and row[2]=="Jump":
+			var icon:=Cue.Badge.new()
+			icon.custom_minimum_size=Vector2(26,26);icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			var center:=CenterContainer.new();center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			center.add_child(icon);hint.add_child(center);icon.update_icon(row[0],true,false)
+		else:
+			var key:=label(row[0] if cue.gamepad else row[1],14,Cue.INK)
+			key.add_theme_stylebox_override("normal",Cue.skin(Cue.GOLD,5,6,2))
+			key.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			hint.add_child(key)
+		var caption:=label(row[2]+"  ",15,Cue.PAPER)
+		caption.add_theme_constant_override("outline_size",4)
+		caption.add_theme_color_override("font_outline_color",Cue.INK)
+		hint.add_child(caption)
+
 
 func update_counters(places: Array) -> void:
 	square.update_showcases(places)
@@ -279,12 +321,12 @@ func show_menu(title := "Bazaar Island", detail := "Festival Park  /  Market dis
 	if is_instance_valid(services) and services.visible:services.close()
 	visitor.attend(null)
 	audio.set_quiet(true)
-	talk.hide()
+	cue.clear_world()
 	speech.hide()
 	touch_actions.hide()
 	modal=true
 	if not personal:population.set_paused(true);square.life.set_sound(sound.button_pressed,true)
-	visitor.set_controls(false);touch_pad.enabled=false;touch_pad.reset();prompt.hide()
+	visitor.set_controls(false);touch_pad.enabled=false;touch_pad.reset()
 	if title=="Bazaar Island":
 		title=square.title() if personal else square.district(visitor.position)
 		detail=square.description() if personal else "Official island"
@@ -316,6 +358,7 @@ func hide_menu() -> void:
 		if part!=hud_parts.back():part.show()
 	if not personal:population.set_paused(false);square.life.set_sound(sound.button_pressed)
 	panel.hide();visitor.set_controls(true);touch_pad.enabled=true;resume.release_focus()
+	touch_actions.visible=cue.touch and not visitor.seated
 
 func start_conversation() -> void:
 	if modal or speaker.is_empty() or not is_instance_valid(speaker.node):return
@@ -355,12 +398,19 @@ func start_conversation() -> void:
 
 func inspect_spot() -> void:
 	if modal or nearest.is_empty():return
+	if visitor.seated:
+		visitor.stand();cue.clear_world();touch_actions.visible=cue.touch
+		return
+	if nearest.has("seat"):
+		visitor.sit(nearest.seat,nearest.yaw);cue.clear_world()
+		touch_pad.reset();touch_actions.hide();speech.hide()
+		return
 	if nearest.get("greeting",false):
 		start_conversation()
 		return
 	if nearest.has("arrival"):
 		visitor.enter_space(nearest.arrival,nearest.yaw)
-		visitor.touch_move=Vector2.ZERO;touch_pad.reset();nearest={};prompt.hide()
+		visitor.touch_move=Vector2.ZERO;touch_pad.reset();nearest={};speaker={};cue.clear_world()
 	elif nearest.has("festival"):
 		show_menu()
 		panel.hide()
@@ -419,12 +469,17 @@ func _process(_delta: float) -> void:
 		return
 	speech_time-=_delta
 	if speech_time<=0 or visitor.global_position.distance_to(speech_position)>3.4:speech.hide()
+	if visitor.seated:
+		hint.hide()
+		var top:Vector3=visitor.seat_top
+		cue.present("stand","Get up",visitor.camera,top+Vector3.UP*1.23,top+Vector3.UP*.78,
+			cue.action_symbol())
+		return
 	nearest={};var distance := 2.1
 	for spot in square.destinations:
 		var candidate: float=visitor.global_position.distance_to(spot.position)
-		if candidate<distance:distance=candidate;nearest=spot
-	prompt.visible=not nearest.is_empty()
-	if nearest.is_empty() and not personal:
+		if candidate<distance and (not spot.has("seat") or candidate<1.35):distance=candidate;nearest=spot
+	if (nearest.is_empty() or nearest.has("seat")) and not personal:
 		for actor in population.residents:
 			if actor.route.is_empty() or not actor.active:continue
 			var at: Vector3=actor.node.global_position
@@ -432,35 +487,50 @@ func _process(_delta: float) -> void:
 				distance=visitor.global_position.distance_to(at)
 				nearest={"title":"Talk to "+str(actor.speaker),"actor":actor,"position":at,"attention":at+Vector3.UP*1.12,"greeting":true,"detail":"Beautiful day for the market!"}
 	speaker = {} if personal else population.speaker_at(nearest)
-	talk.visible = nearest.has("service") and not speaker.is_empty()
-	prompt.visible=not nearest.is_empty()
+	hint_timeout=maxf(0,hint_timeout-_delta)
+	hint.visible=hint_timeout>0 and nearest.is_empty() and not cue.touch
 	if nearest.is_empty():
 		visitor.attend(null)
-	else:
-		var target: Vector3=nearest.position
-		visitor.attend(nearest.get("attention",target+Vector3.UP*1.5))
-	if prompt.visible:
-		var verb: String={"tea":"Buy food","curios":"Browse curios","stall":"Browse wares","office":"View rental map","tailor":"Try on & buy clothes"}.get(nearest.get("service",""),nearest.title)
-		prompt.text="E / A  ·  "+verb
+		cue.clear_world()
+		return
+	var target:Vector3=nearest.position
+	var focus:Vector3=nearest.get("attention",target+Vector3.UP*1.5)
+	visitor.attend(focus)
+	var verb:String={"tea":"Buy food","curios":"Browse curios","stall":"Browse wares","office":"Rental map","tailor":"Try on clothes"}.get(nearest.get("service",""),nearest.title)
+	var person:=0
+	if not speaker.is_empty():
+		person=speaker.node.get_instance_id()
+		if nearest.has("greeting"):verb="Talk to "+str(speaker.speaker)
+		focus=speaker.node.global_position+Vector3.UP*1.25
+	var alt:bool=nearest.has("service") and person!=0
+	# Roaming actors change position every frame. Their identity must stay stable during a tap.
+	var id:=str(person) if person else str(target)
+	cue.present(id,verb,visitor.camera,focus+Vector3.UP*.48,visitor.global_position+Vector3.UP*(visitor.camera_scale+.23),
+		cue.action_symbol(),"Talk" if alt else "",cue.button_name(JOY_BUTTON_Y) if cue.gamepad else "T")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if touch_actions!=null:
-		if event is InputEventScreenTouch:touch_actions.visible=not modal
-		elif event is InputEventKey or event is InputEventJoypadButton:touch_actions.hide()
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode==KEY_ESCAPE:
 			if modal:hide_menu()
 			else:show_menu()
-			get_viewport().set_input_as_handled()
-		elif event.physical_keycode==KEY_E and not modal:inspect_spot()
+		elif event.physical_keycode in [Cue.USE_KEY,KEY_E] and not modal:inspect_spot()
 		elif event.physical_keycode==KEY_T and talk.visible:start_conversation()
-	if event is InputEventJoypadButton and event.pressed:
+		else:return
+	elif event is InputEventJoypadButton and event.pressed:
 		if event.button_index==JOY_BUTTON_START or (modal and event.button_index==JOY_BUTTON_B):
 			if modal:hide_menu()
 			else:show_menu()
-			get_viewport().set_input_as_handled()
-		elif event.button_index==JOY_BUTTON_A and not modal:inspect_spot()
-		elif event.button_index==JOY_BUTTON_Y and talk.visible:start_conversation()
+		elif not modal and visitor.input_enabled:
+			match cue.physical_face(event.button_index):
+				Cue.USE_BUTTON:inspect_spot()
+				Cue.JUMP_BUTTON:
+					if not visitor.seated:visitor.jump_requested=true
+				JOY_BUTTON_Y:
+					if talk.visible:start_conversation()
+				_:return
+		else:return
+	else:return
+	get_viewport().set_input_as_handled()
 
 func leave_bazaar(code := 0) -> void:
 	if leaving:return

@@ -17,5 +17,13 @@
       "animations/provenance.json": "d8e73d017fce072f01ccccaf719e3f1ffefc80d3cc16f7d4f4651316a83e970f",
       "animations/LICENSE.txt": "6d01f55c6e4c49a2c9963e147e561945ae2c83958c8ca667d90a6bffdbfac061"
     }
+  },
+  "interaction": {
+    "repository": "https://github.com/EriArk/OctoFox-OS",
+    "commit": "ca91686c0644860b631599e77a3e46b4db88298c",
+    "upstream": "sdk/godot",
+    "files": {
+      "interaction_cue.gd": "c9f6a1014574a329a43c732890716d1b26ee5fcaa2fc7b806c57da9aa4a3ab6b"
+    }
   }
 }

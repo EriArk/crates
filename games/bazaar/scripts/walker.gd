@@ -2,6 +2,9 @@
 extends CharacterBody3D
 const Client = preload("res://addons/traineros/avatar_client.gd")
 const Locomotion = preload("res://addons/traineros/avatar_locomotion.gd")
+var seated:=false
+var seat_top:=Vector3.ZERO
+var standing_pose:Transform3D
 const Motor = preload("res://addons/traineros/character_motor.gd")
 var motor = Motor.new()
 var crouch_toggle := false
@@ -120,6 +123,40 @@ func attend(world_target: Variant) -> void:
 			aim=aim.limit_length(1.0)*smoothstep(0,.3,ray.z/horizontal)
 	visual.set_attention(aim)
 
+func sit(top:Vector3,heading:float) -> void:
+	if seated:return
+	attend(null)
+	seated=true;seat_top=top;standing_pose=anchor.transform
+	motor.reset();touch_move=Vector2.ZERO;jump_requested=false;touch_sprint=false;crouch_toggle=false
+	anchor.rotation.y=heading
+	_pose_on_seat(0)
+
+func _pose_on_seat(delta:float) -> void:
+	if not is_instance_valid(locomotion):
+		fallback.scale.y=.65;anchor.global_position=seat_top
+		return
+	var motion:=locomotion
+	if motion.current!="Sitting_Idle":
+		motion.current="Sitting_Idle"
+		motion.grounded=false
+		motion.player.speed_scale=1
+		motion.player.get_animation(motion.current).loop_mode=Animation.LOOP_LINEAR
+		motion.player.play(motion.current,0)
+		motion.player.seek(0,true)
+	motion.player.advance(delta)
+	motion.apply_pose(delta)
+	var skeleton:Skeleton3D=motion.target
+	var hip:=skeleton.get_bone_global_pose(skeleton.find_bone("pelvis")).origin
+	anchor.global_position+=seat_top+Vector3.UP*.09-skeleton.to_global(hip)
+
+func stand() -> void:
+	if not seated:return
+	seated=false;anchor.transform=standing_pose;fallback.scale.y=1
+	if is_instance_valid(locomotion):
+		locomotion.current=""
+		locomotion.advance(0,0,false)
+	jump_requested=false;touch_move=Vector2.ZERO;touch_sprint=false
+
 func set_controls(enabled: bool) -> void:
 	input_enabled=enabled;touch_move=Vector2.ZERO
 	if not enabled:motor.reset();jump_requested=false;touch_sprint=false
@@ -133,6 +170,7 @@ func update_camera_size() -> void:
 	arm.spring_length=(2.4 if indoor else 3.0)*camera_scale
 
 func enter_space(at: Vector3, heading: float) -> void:
+	stand()
 	attend(null)
 	stride_progress=0.0
 	position=at;motor.reset();touch_move=Vector2.ZERO;jump_requested=false;yaw=heading
@@ -158,13 +196,13 @@ func control_pad() -> int:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:return
+	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):look(event.screen_relative*0.004)
+	if seated:return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode==KEY_C:crouch_toggle=not crouch_toggle
 		if event.physical_keycode==KEY_SPACE:jump_requested=true
 	if event is InputEventJoypadButton and event.pressed:
 		if event.button_index==JOY_BUTTON_RIGHT_STICK:crouch_toggle=not crouch_toggle
-		if event.button_index==JOY_BUTTON_X:jump_requested=true
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):look(event.screen_relative*0.004)
 
 func _physics_process(delta: float) -> void:
 	var axis := Vector2.ZERO
@@ -185,7 +223,8 @@ func _physics_process(delta: float) -> void:
 		var arrow := Vector2(float(Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_LEFT)),float(Input.is_physical_key_pressed(KEY_DOWN))-float(Input.is_physical_key_pressed(KEY_UP)))
 		look(arrow*delta*1.6)
 	var direction := Vector3(axis.x,0,axis.y).rotated(Vector3.UP,yaw)
-	motor.step(delta,direction,running,crouch_toggle or Input.is_physical_key_pressed(KEY_CTRL),jump_requested,input_enabled,walking)
+	if not seated:
+		motor.step(delta,direction,running,crouch_toggle or Input.is_physical_key_pressed(KEY_CTRL),jump_requested,input_enabled,walking)
 	jump_requested=false
 	if global_position.y < fall_height or (world_radius>0 and Vector2(position.x,position.z).length()>world_radius):enter_space(spawn_point,0)
 	moving=motor.actual_speed>0.08
@@ -202,14 +241,15 @@ func _physics_process(delta: float) -> void:
 		anchor.rotation.y=lerp_angle(anchor.rotation.y,atan2(travel.x,travel.z),1.0-exp(-delta*20))
 		travel_time+=delta*motor.actual_speed
 	fallback.position.y=absf(sin(travel_time*5))*0.025 if moving else 0.0
-	if not fitting_pose and is_instance_valid(locomotion):
+	if seated:_pose_on_seat(delta)
+	elif not fitting_pose and is_instance_valid(locomotion):
 		locomotion.advance(delta,motor.actual_speed,input_enabled,motor.crouched,is_on_floor(),motor.gait)
 	update_camera_size()
 
 	# Keep the collision probe centered on the body in X/Z. Only the height and
 	# orbit angles ease, avoiding a lagging pivot on the far side of a thin wall.
-	var target_y := global_position.y+camera_target_height
-	rig.global_position=Vector3(global_position.x,lerpf(rig.global_position.y,target_y,1-exp(-delta*16)),global_position.z)
+	var pivot:=seat_top+Vector3.UP*.68 if seated else global_position+Vector3.UP*camera_target_height
+	rig.global_position=rig.global_position.lerp(pivot,1-exp(-delta*16)) if seated else Vector3(pivot.x,lerpf(rig.global_position.y,pivot.y,1-exp(-delta*16)),pivot.z)
 	rig.rotation.y=lerp_angle(rig.rotation.y,yaw,1-exp(-delta*20))
 	arm.rotation.x=lerp_angle(arm.rotation.x,pitch,1-exp(-delta*20))
 	if input_enabled:

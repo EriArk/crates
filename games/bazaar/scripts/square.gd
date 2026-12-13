@@ -101,6 +101,13 @@ func house(at: Vector3, width: int, depth: int, floors: int, yaw: float, roof_co
 	sign.mesh=sign_mesh;sign.material_override=material(roof_color);home.add_child(sign);sign.position=Vector3(0,1.06,depth*0.5+0.07)
 	return home
 
+# Props are batched after construction. Keep seats in world coordinates, not on the discarded mesh.
+func seat(at:Vector3,yaw:float,bench:=false) -> void:
+	var size:=Vector3(1.8,1.95,1.8)
+	model("stall-bench" if bench else "stall-stool",at,size,yaw)
+	var top:=at+Vector3.UP*.2255*size.y
+	destinations.append({"title":"Sit","position":at,"seat":top,"yaw":yaw,"attention":top})
+
 func spot(title: String, detail: String, at: Vector3) -> void:
 	destinations.append({"title":title,"detail":detail,"position":at,"attention":at+Vector3.UP*.96})
 	var post := block(at+Vector3(0,0.48,0),Vector3(0.07,0.96,0.07),"695247",false)
@@ -244,7 +251,7 @@ func park_market() -> void:
 			model("nature/plant_bushLarge",Vector3(side*13.6,0,z),Vector3.ONE*2.0)
 			model("nature/grass_large",Vector3(side*10.6,0,z+1),Vector3.ONE*1.4)
 		for z in [-4.5,4.5]:
-			model("stall-bench",Vector3(side*11,0,z),Vector3.ONE*1.7,side*PI/2)
+			seat(Vector3(side*11,0,z),side*PI/2,true)
 			model("lantern",Vector3(side*12,0,z+2),Vector3.ONE*1.8)
 	for z in [-17.0,17.0]:festival_line(z)
 	spot("Festival stalls","Visit Vale in town to rent a stall and choose a keeper.",Vector3(-3.8,0,-4.8))
@@ -300,7 +307,7 @@ func town_square() -> void:
 	house(TOWN+Vector3(6,0,15),4,3,2,PI,"d0ad63")
 	flowerbed(TOWN+Vector3(0,0,1),Vector2(6,3))
 	for x in [-7,7]:
-		model("stall-bench",TOWN+Vector3(x,0,2),Vector3.ONE*1.8,PI/2)
+		seat(TOWN+Vector3(x,0,2),PI/2,true)
 		model("lantern",TOWN+Vector3(x,0,-6),Vector3.ONE*2)
 	spot("Town shops","Stall Office: rentals and sellers. THREAD: avatar clothing. Walk through the signed doors to meet the clerks.",TOWN+Vector3(-5,0,7))
 
@@ -308,7 +315,7 @@ func gardens_and_harbor() -> void:
 	path(GARDEN,Vector3(20,0,20))
 	for side in [-1,1]:
 		for z in [-7,7]:flowerbed(GARDEN+Vector3(side*6,0,z),Vector2(5,2.5))
-		model("stall-bench",GARDEN+Vector3(side*6,0,0),Vector3.ONE*1.8,side*PI/2)
+		seat(GARDEN+Vector3(side*6,0,0),side*PI/2,true)
 		for z in [-12,0,12]:tree(GARDEN+Vector3(side*13,0,z),3.0,"d3a2a2" if z==0 else "669779")
 	spot("Garden court","A quieter meeting district. Benches and gardens are open; social activities are still being built.",GARDEN+Vector3(0,0,6))
 	path(HARBOR,Vector3(24,0,15))

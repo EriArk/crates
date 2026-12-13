@@ -240,6 +240,17 @@ func _local_reserved() -> bool:
 	if mode!="golf_local" or wallet.ticket().is_empty():return false
 	return FileAccess.file_exists(_reservation_path()) and FileAccess.get_file_as_string(_reservation_path())==wallet.ticket().id
 
+func update_guidance() -> void:
+	if mode not in ["gallery","rings"] or wallet.ticket().is_empty() or wallet.ticket().complete:return
+	var instructions:="Aim with mouse · Click to play" if mode=="gallery" else "Arrow keys · Space to throw"
+	if world.cue.touch:
+		instructions="Tap a moving toy" if mode=="gallery" else "Drag to aim · Tap Throw"
+	elif world.cue.gamepad:
+		var trigger:String={"xbox":"RT","steam":"RT","nintendo":"ZR"}.get(world.cue.family,"R2")
+		instructions="Right stick · "+trigger+" to play" if mode=="gallery" else "Left stick · "+world.cue.button_name(world.cue.physical_face(JOY_BUTTON_A))+" to throw"
+	var limit:=int(wallet.offer.limit)
+	info.text=instructions+"    ·    %d / %d left"%[limit-wallet.ticket().get("attempts",[]).size(),limit]
+
 func _ticket_view() -> void:
 	var titles:={"gallery":"TOY GALLERY","rings":"WANAGE","golf_local":"FESTIVAL CUP   /   LOCAL PAIR","golf_online":"FESTIVAL CUP   /   ONLINE"}
 	var rules:={"gallery":"5 shots · Knock down 3 different toys to keep the third.","rings":"3 rings · Land on a peg for 1, 2 or 3 points.","golf_local":"Two players share one controller for three holes.","golf_online":"One ticket per player for the three-hole cup."}
@@ -261,7 +272,7 @@ func _ticket_view() -> void:
 		var points:=0
 		for shot in shots:points+=int(shot.points)
 		headline.text+="   /   %d %s"%[points,"HITS" if mode=="gallery" else "POINTS"]
-		if paid:info.text=("Lead the moving toys · Right stick / R2" if mode=="gallery" else "Move with left stick · A when the ring aligns")+"    ·    %d / %d left"%[int(wallet.offer.limit)-shots.size(),int(wallet.offer.limit)]
+		if paid:update_guidance()
 		else:info.text="Round complete"
 		if r.get("prize"):
 			info.text+="    ·    Won %s!"%r.prize

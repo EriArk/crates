@@ -5,6 +5,7 @@ signal syllable(character: int, ordinal: int, pitch: float)
 
 var page_text := Label.new()
 var tag := Label.new()
+var back := Button.new()
 var next := Button.new()
 var pages: Array = []
 var page := 0
@@ -63,13 +64,14 @@ func _ready() -> void:
 	actions.offset_top = -39
 	actions.offset_bottom = -3
 	actions.alignment = BoxContainer.ALIGNMENT_END
-	var back := Button.new()
-	back.text = "B  ·  Back"
+	back.text = "Back"
 	back.pressed.connect(close)
 	next.pressed.connect(advance)
 	for button in [back,next]:
 		actions.add_child(button)
-		button.flat = true
+		button.custom_minimum_size.y=34
+		for state in ["normal","hover","pressed"]:
+			button.add_theme_stylebox_override(state,paper(Color("f6efdb") if state=="normal" else Color("e6dabc"),7))
 		button.focus_mode = Control.FOCUS_NONE
 		for state in ["font_color","font_hover_color","font_pressed_color"]:
 			button.add_theme_color_override(state,Color("365c51"))
@@ -90,12 +92,12 @@ func start_page() -> void:
 	cursor = 0
 	delay = 0
 	voice_delay = 0
-	next.text = "A  ·  Reveal"
+	next.text = "Reveal"
 
 func complete_page() -> void:
 	cursor = page_text.text.length()
 	page_text.visible_characters = -1
-	next.text = "A  ·  Next  ▾" if page+1 < pages.size() else "A  ·  Done"
+	next.text = "Next" if page+1 < pages.size() else "Done"
 
 func _process(delta: float) -> void:
 	if not visible or cursor >= page_text.text.length():return
@@ -126,7 +128,7 @@ func close() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode in [KEY_E,KEY_SPACE,KEY_ENTER]:advance()
+		if event.physical_keycode in [KEY_F,KEY_E,KEY_SPACE,KEY_ENTER]:advance()
 		elif event.physical_keycode == KEY_ESCAPE:close()
 		else:return
 	elif event is InputEventJoypadButton and event.pressed:

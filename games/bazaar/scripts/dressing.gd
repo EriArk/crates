@@ -99,7 +99,6 @@ func park() -> void:
 		for z in [-2.0,2.0]:
 			var at := Vector3(side*11,0,z)
 			table(at)
-			for x in [-1.2,1.2]:world.model("stall-stool",at+Vector3(x,0,0),Vector3.ONE*1.6)
 
 func storefront(at: Vector3, yaw: float, index: int) -> void:
 	var palette := ["537e70","ad766c","687c92","b29350"]
@@ -120,7 +119,7 @@ func table(at: Vector3) -> void:
 	piece("round",at+Vector3(0,0.32,0),Vector3(0.15,0.64,0.15),"795d42")
 	piece("round",at+Vector3(0,0.05,0),Vector3(0.55,0.1,0.55),"795d42")
 	world.collider(self,at+Vector3(0,0.35,0),Vector3(1.1,0.7,1.1))
-	for side in [-1,1]:world.model("stall-stool",at+Vector3(side*1.05,0,0),Vector3.ONE*1.1)
+	for side in [-1,1]:world.seat(at+Vector3(side*1.14,0,0),-side*PI/2)
 	cup(at+Vector3(0.27,0.72,0.2));cup(at+Vector3(-0.25,0.72,-0.2));jar(at+Vector3(0,0.72,0),"709184",0.8)
 
 func room(center: Vector3, index: int) -> void:

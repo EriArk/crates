@@ -52,9 +52,16 @@ share one ticket. Online players each buy a ticket after forming a pair. Player-
 
 ## Voices of Festival Park
 
-Walk up to a resident and press **A / E** to talk. At staffed counters **Y / T**
-starts a conversation and **A / E** opens the service. Touch uses the on-screen
-buttons. Reveal or advance with **A / E**, and leave with **B / Esc**.
+Walk up to someone and press the **west face button** (Xbox **X**, Switch **Y**,
+PlayStation **□**) or **F** to talk. At a staffed counter that opens the shop.
+Use the **north button** or **T** to talk there instead. Use the same west button
+to sit at a table or on a bench, and again to stand up. **E** still works.
+Tap the floating action directly on touch. In a conversation, follow the
+displayed confirm and back icons, or use **F** and **Esc**.
+
+The shared world control is vendored from OctoFox OS `sdk/godot/interaction_cue.gd`.
+Refresh its entry in `addons/traineros/SOURCE.json` together with the file.
+`tests/interaction_cue.gd` checks both raw and Crates-mapped button events.
 
 The original *Awning Waltz* loops while exploring. The field menu remembers
 Music, Effects and Fountain separately. Footsteps follow the actual surface and
@@ -133,8 +140,8 @@ character explicitly reconnects. Ordinary standalone walking works offline.
 - **Keyboard:** WASD moves, Alt walks, Shift sprints, C toggles crouch, Space jumps;
   right-mouse drag or arrows rotates the camera.
 - **Controller:** left stick moves (full run at 80% travel), LB/L3 sprints, R3
-  toggles crouch, X jumps, right stick looks, A inspects a nearby
-  sign or merchant, B/Start opens/closes the menu. The controller's ordinary UI navigation
+  toggles crouch, south jumps, right stick looks, west inspects a nearby
+  sign or merchant. Start opens/closes the menu. The controller's ordinary UI navigation
   handles menu buttons.
 - **Touch:** drag in the lower-left area to move, right side to look; tap the
   contextual inspect button or Menu. Opening a menu clears held touch input.

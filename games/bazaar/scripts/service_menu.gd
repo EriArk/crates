@@ -78,7 +78,7 @@ func _ready() -> void:
 	subtitle=text("",13,Color("f9bd68"));column.add_child(subtitle)
 	var header := HBoxContainer.new();column.add_child(header)
 	title=text("STALL OFFICE",26,Color("ffda89"));title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;header.add_child(title)
-	close_button=button("Back · B",close,header)
+	close_button=button("Back",close,header)
 	hint=text(status,14,Color("cad9d2"))
 	tabs=HBoxContainer.new();column.add_child(tabs)
 	body=HBoxContainer.new();body.add_theme_constant_override("separation",18);body.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(body)
@@ -498,7 +498,7 @@ func inspect_good(index: int, offers: Control) -> void:
 	detail.add_child(HSeparator.new())
 	if offer.has("price"):detail.add_child(text("✦ %d Sparks"%int(offer.price),20,Color("ffd589")))
 	if may_buy(offer):
-		if receipt_message.is_empty():note.text="A  ·  Review purchase" + ("     /     Test Sparks" if not client.endpoint_override.is_empty() else "")
+		if receipt_message.is_empty():note.text="Review purchase" + ("     /     Test Sparks" if not client.endpoint_override.is_empty() else "")
 		button("Buy",func():buy_good(offer),detail)
 	elif page=="mine" or offer.get("seller_id")!=null and offer.get("seller_id")==world_data.get("player_id"):
 		if offer.get("state")=="sold":
