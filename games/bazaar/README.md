@@ -1,7 +1,7 @@
 # Bazaar — Festival market
 
 Outdoors the compass follows the camera. Landmark icons point to the market,
-the harbour, the garden and the arena. Inside a venue the compass hides.
+the harbour, the garden and the arena. Indoors only the headings remain.
 The pause control stays in the upper right.
 
 The shops, conversations, rental map, festival desk and pause menu share
