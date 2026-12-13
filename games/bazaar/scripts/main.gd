@@ -401,7 +401,7 @@ func frame_service(kind: String, slot: int) -> void:
 			toward=Vector3(0,0,1)
 			target=Vector3(210 if kind=="tea" else 250,1.21,-3.45)
 	var right := Vector3.UP.cross(toward).normalized()
-	var offset := right * (1.46 if kind=="stall" else 1.12)
+	var offset := right * (1.46 if kind=="stall" else 1.36 if kind in ["tea","curios"] else 1.12)
 	service_camera.global_position=target+toward*3.25+Vector3.UP*.38+offset
 	service_camera.look_at(target+offset)
 	service_camera.fov=42

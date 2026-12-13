@@ -418,6 +418,11 @@ func render_goods() -> void:
 	offers.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	content.add_child(offers)
 	if page=="goods" and client.has_checkout:
+		if can_trade() and goods_confirmed and server_items.is_empty() and counter.get("tenant_id")==null and counter.get("weekly_price")!=null and world_data.has("seller_price") and client.world_key=="festival" and world_data.get("owner_id")!=world_data.get("player_id"):
+			var total:=int(counter.weekly_price)+int(world_data.seller_price)
+			var rental:=button("Rent with keeper · %d Sparks"%total,func():open("office",selected),stock_actions)
+			rental.set_meta("service_key","rent-here")
+			focus_after=rental
 		if can_trade() and tenant and counter.get("species")!=null:
 			var list_action := button("List profile item",func():checkout({"action":"list","slot":selected,"price":INITIAL_ASK}),stock_actions)
 			list_action.set_meta("service_key","list")
@@ -430,8 +435,13 @@ func render_goods() -> void:
 	if mine and service=="stall":button("Back to counter",func():switch("goods"),content)
 	if server_items.is_empty():
 		var empty := text("Checking wares…" if loading else "No items listed." if goods_confirmed else "Stock unavailable",22)
+		var vacant: bool=not mine and goods_confirmed and not loading and counter.get("tenant_id")==null and counter.get("weekly_price")!=null and can_trade()
+		if vacant:
+			empty.text="Available for 7 days"
 		empty.name="ShelfStatus"
 		offers.add_child(empty)
+		if vacant and world_data.has("seller_price"):
+			offers.add_child(text("Stall %02d   /   %d rent + %d keeper   ·   No auto-renewal"%[selected,int(counter.weekly_price),int(world_data.seller_price)],16,Color("ffda89")))
 		return
 	focused_row=clampi(focused_row,0,server_items.size()-1)
 	for i in server_items.size():
