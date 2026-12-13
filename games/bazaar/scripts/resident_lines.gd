@@ -20,6 +20,7 @@ const LINES := {
 	"Lumi": [["Everyone thinks I like the cold. I like warm paving stones.", "Especially one for each foot."], ["I knitted mittens for the festival.", "Then I remembered I was the one selling hot buns."]],
 	"Ada": [["The tailor puts a light in the window before anyone else is up.", "I like walking past when the street is still blue."], ["I used to know every paving stone in town.", "They replaced one yesterday. We're getting acquainted."]],
 	"Elm": [["I bought a bell so I'd hear my keys when they fell.", "Now I can hear exactly where I've forgotten them."], ["When the wind turns, the whole street smells like Moss's tea.", "That's usually when my walk takes a little detour."]],
+	"Aki": [["See the flags along the green?", "The breeze always changes just as I put my club down."], ["We lost a ball in the flower bed last spring.", "Now every white bud looks like a hole in one."]],
 	"Ripple": [["Hold on. The fountain nearly had the rhythm right.", "One splash, two splashes... there! I can sing over that."], ["That bench stays cool all afternoon.", "I've tested it very thoroughly. For science."]],
 	"Stall keeper": [["I turned the display toward the aisle this morning.", "Now I get to see who stops and smiles at it."], ["Small things go up front, tall things at the back.", "That's the whole secret. Took me all morning."]]
 }

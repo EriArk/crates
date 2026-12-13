@@ -15,6 +15,7 @@ var prop_roots: Array[Node3D] = []
 var block_mesh := BoxMesh.new()
 var block_finishes: Dictionary = {}
 var lantern_mesh := SphereMesh.new()
+var lantern_halo := QuadMesh.new()
 var lantern_paper: Dictionary = {}
 var nature_meshes: Dictionary = {}
 var landscape = preload("res://scripts/landscape.gd").new()
@@ -60,7 +61,7 @@ func model(asset: String, at: Vector3, scale_value := Vector3.ONE, yaw := 0.0, p
 					var original=copy.surface_get_material(i)
 					if original is StandardMaterial3D:
 						var mat: StandardMaterial3D=original.duplicate();mat.roughness=0.95;mat.metallic=0
-						var palette := {"leafsGreen":leaf_dye,"grass":"72976e","woodBark":"ac8365"}
+						var palette := {"leafsGreen":leaf_dye,"grass":"518065","woodBark":"997051","colorYellow":"ffb832","colorRed":"d94f55","colorPurple":"a967c5"}
 						if original.resource_name=="leafsGreen" and asset.begins_with("nature/tree_"):crown_surface=i
 						if palette.has(original.resource_name):mat.albedo_color=Color(palette[original.resource_name])
 						copy.surface_set_material(i,mat)
@@ -135,17 +136,20 @@ func flowerbed(at: Vector3, size := Vector2(4,2)) -> void:
 	rng.seed=int(at.x*137+at.z*619)
 	for i in 5:
 		var x: float=(i/4.0-0.5)*(size.x-0.92)
-		model("nature/plant_bushLarge",at+Vector3(x,0.26,0),Vector3(1.12,0.67,1.05),i*1.91)
+		for side in [-1,1]:
+			var offset:=Vector3(x,.30,side*size.y*.18)
+			model("nature/plant_bushLarge",at+offset,Vector3(2.7,1.9,2.7),i*1.91+side)
 	for i in 27:
 		var x:=rng.randf_range(-0.45,0.45)*size.x
 		var z:=rng.randf_range(-0.39,0.39)*size.y
 		var variety: String="purpleA" if x < -size.x*0.12 else "yellowA" if z>size.y*0.16 else "redA"
-		model("nature/flower_"+variety,at+Vector3(x,0.29,z),Vector3.ONE*rng.randf_range(1.75,2.75),rng.randf()*TAU)
+		model("nature/flower_"+variety,at+Vector3(x,0.29,z),Vector3.ONE*rng.randf_range(1.85,2.55),rng.randf()*TAU)
 
 func tree(at: Vector3, size := 2.6, leaf_dye := "639873") -> void:
 	at.y=landscape.surface_height(at)+0.05*size*2.4
 	var angle:=fposmod(at.x*0.72+at.z*0.36,TAU)
 	var asset := "nature/tree_detailed" if sin(angle)>0.0 else "nature/tree_oak"
+	if leaf_dye in ["e2aaa0","d3a2a2"]:life.scatter_petals(at)
 	var node:=model(asset,at,Vector3(1.07,0.96,1.07)*size*2.4,angle,self,leaf_dye)
 	collider(node,Vector3(0,0.7,0),Vector3(0.3,1.4,0.3))
 
@@ -157,6 +161,9 @@ func lantern(at: Vector3, color: String, parent: Node3D = self) -> void:
 	var lamp:=MeshInstance3D.new()
 	lamp.mesh=lantern_mesh;lamp.material_override=lantern_paper[color]
 	root.add_child(lamp);prop_roots.append(root)
+	var halo:=MeshInstance3D.new()
+	halo.mesh=lantern_halo;halo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(halo)
 
 func festival_line(z: float) -> void:
 	for side in [-1,1]:block(Vector3(side*6.8,1.8,z),Vector3(0.13,3.6,0.13),"715444")
@@ -169,6 +176,10 @@ func festival_line(z: float) -> void:
 			var chord:=hook-last
 			var cord:=block((last+hook)*0.5,Vector3(chord.length(),0.022,0.022),"645845",false)
 			cord.rotation.z=atan2(chord.y,chord.x)
+			# Short gold ties and two-colour pennants between the lanterns.
+			var mid:Vector3=(last+hook)*.5
+			block(mid-Vector3.UP*.19,Vector3(.36,.38,.025),"356b6a" if i%2 else "b84f45",false)
+			block(mid-Vector3.UP*.35,Vector3(.365,.032,.029),"eac17a",false)
 		lantern(hook-Vector3.UP*0.29,"f1c88b" if i%2==0 else "d67e64")
 		last=hook
 
@@ -176,11 +187,21 @@ func terrain() -> void:
 	add_child(landscape);landscape.build(self)
 
 func fountain() -> void:
-	model("fountain-round-detail",Vector3.ZERO,Vector3.ONE*2.8)
+	var fountain:=model("fountain-round-detail",Vector3.ZERO,Vector3.ONE*2.8)
+	for part in fountain.find_children("*","MeshInstance3D",true,false):
+		# Replace the supplied translucent sheet with the two animated pools.
+		if part.mesh.surface_get_material(0).resource_name=="Water":part.hide()
+		else:
+			var stone:=ShaderMaterial.new()
+			stone.shader=preload("res://shaders/fountain_stone.gdshader")
+			part.material_override=stone
 	var body := StaticBody3D.new();add_child(body);var shape := CollisionShape3D.new();var basin := CylinderShape3D.new()
 	basin.radius=2.8;basin.height=1.8;shape.shape=basin;shape.position.y=0.9;body.add_child(shape)
-	var water := MeshInstance3D.new();var disk := CylinderMesh.new();disk.top_radius=2.35;disk.bottom_radius=2.35;disk.height=0.02
-	water.mesh=disk;water.material_override=life.water_material();water.position.y=0.43;add_child(water);add_child(life)
+	dressing.piece("round",Vector3(0,1.48,0),Vector3(.32,.43,.32),"39716e")
+	dressing.piece("round",Vector3(0,1.37,0),Vector3(.48,.09,.48),"ba8b48")
+	dressing.piece("orb",Vector3(0,1.76,0),Vector3(.51,.37,.51),"dca75b")
+	dressing.piece("orb",Vector3(0,1.98,0),Vector3(.21,.25,.21),"47aca7")
+	add_child(life)
 
 # Slot IDs survive layout changes: props, interaction and sellers share one map.
 # Kenney counter faces +X; SDK/NPC front is +Z. Their local yaws must differ.
@@ -292,6 +313,7 @@ func gardens_and_harbor() -> void:
 	spot("Garden court","A quieter meeting district. Benches and gardens are open; social activities are still being built.",GARDEN+Vector3(0,0,6))
 	path(HARBOR,Vector3(24,0,15))
 	for side in [-1,1]:
+		flowerbed(HARBOR+Vector3(side*8,0,-5),Vector2(5,1.8))
 		model("cart",HARBOR+Vector3(side*7,0,0),Vector3.ONE*2)
 		model("lantern",HARBOR+Vector3(side*10,0,4),Vector3.ONE*2)
 	spot("Harbor terrace","Arrival and travel will live here. This island is local for now; no multiplayer destination is opened.",HARBOR+Vector3(0,0,3))
@@ -312,6 +334,10 @@ func district(at: Vector3) -> String:
 	return "Island Walk"
 
 func _ready() -> void:
+	lantern_halo.size=Vector2(1.44,1.52)
+	var glow:=ShaderMaterial.new()
+	glow.shader=preload("res://shaders/lantern_halo.gdshader")
+	lantern_halo.material=glow
 	lantern_mesh.radius=0.22;lantern_mesh.height=0.60;lantern_mesh.radial_segments=12;lantern_mesh.rings=6
 	var env := WorldEnvironment.new();env.environment=Environment.new();add_child(env)
 	var sky := Sky.new();var atmosphere := ShaderMaterial.new()
@@ -319,12 +345,15 @@ func _ready() -> void:
 	atmosphere.set_shader_parameter("coast",preload("res://assets/sky/archipelago.jpg"))
 	sky.sky_material=atmosphere;env.environment.sky=sky;env.environment.background_mode=Environment.BG_SKY
 	env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color=Color("d1dce7");env.environment.ambient_light_energy=0.52
+	env.environment.ambient_light_color=Color("cadbec");env.environment.ambient_light_energy=0.47
 	env.environment.fog_enabled=true;env.environment.fog_mode=Environment.FOG_MODE_DEPTH
-	env.environment.fog_depth_begin=65;env.environment.fog_depth_end=230
+	env.environment.fog_depth_begin=28;env.environment.fog_depth_end=140
 	env.environment.fog_density=0.35;env.environment.fog_light_color=Color("b8dbdc");env.environment.fog_sky_affect=0.0
 	var sun := DirectionalLight3D.new();sun.rotation_degrees=Vector3(-38,-54,0);sun.light_color=Color("ffe2b7")
-	sun.light_energy=0.72;sun.shadow_enabled=true;sun.directional_shadow_max_distance=70;add_child(sun)
+	sun.light_energy=0.76;sun.shadow_enabled=true
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1=.33;sun.directional_shadow_max_distance=48
+	add_child(sun)
 	paving=ShaderMaterial.new();paving.shader=preload("res://shaders/festival_paving.gdshader")
 	add_child(dressing);dressing.setup(self)
 	terrain();park_market();dressing.park()
@@ -341,22 +370,49 @@ func _ready() -> void:
 	batch_static_props()
 
 func batch_static_props() -> void:
-	# Repeated imported meshes share draw calls within small spatial cells.
-	# Physics remains on the authored roots. Animated cloth is not batched.
+	# Batch painted props by shape and cell. Their original palette travels
+	# with each instance, while textured imports and custom shaders stay distinct.
+	var paint:=material("ffffff")
+	paint.vertex_color_use_as_albedo=true
+	paint.vertex_color_is_srgb=true
+	var plain:Dictionary={}
+	for mat in block_finishes.values()+dressing.materials.values():plain[mat]=true
 	var groups: Dictionary = {}
 	for root in prop_roots:
-		for part in root.find_children("*","MeshInstance3D",true,false):
+		for part:MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
+			# Props can be nested. Never submit an already absorbed child twice.
+			if not part.visible:continue
 			var cell := Vector2i(floori(part.global_position.x/24),floori(part.global_position.z/24))
-			var key := str(part.mesh.get_instance_id())+":"+str(cell)+":"+str(part.cast_shadow)+":"+str(part.material_override.get_instance_id() if part.material_override!=null else 0)
-			if not groups.has(key):groups[key]={"mesh":part.mesh,"shadow":part.cast_shadow,"material":part.material_override,"cell":cell,"transforms":[]}
-			groups[key].transforms.append(part.global_transform)
+			var mat:=part.material_override
+			var dye:=Color.WHITE
+			if plain.has(mat):
+				dye=mat.albedo_color
+				mat=paint
+			var shadow:=part.cast_shadow
+			var extent:Vector3=(part.global_transform*part.get_aabb()).size
+			if extent.length_squared()<.42 or mat==paving:
+				shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var key := [part.mesh,cell,shadow,mat]
+			if not groups.has(key):groups[key]={"mesh":part.mesh,"shadow":shadow,"material":mat,"cell":cell,"transforms":[],"dyes":[]}
+			var group:Dictionary=groups[key]
+			group.transforms.append(part.global_transform)
+			if mat==paint:group.dyes.append(dye)
 			part.hide()
 	for group in groups.values():
 		var node := MultiMeshInstance3D.new();add_child(node)
 		node.position=Vector3(group.cell.x*24+12,0,group.cell.y*24+12)
 		node.cast_shadow=group.shadow;node.material_override=group.material;node.visibility_range_end=110
-		var batch := MultiMesh.new();batch.transform_format=MultiMesh.TRANSFORM_3D;batch.mesh=group.mesh;batch.instance_count=group.transforms.size()
-		for i in group.transforms.size():batch.set_instance_transform(i,node.global_transform.affine_inverse()*group.transforms[i])
+		if group.mesh==lantern_halo:
+			node.visibility_range_end=42
+			node.extra_cull_margin=.85
+		var batch := MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.use_colors=group.material==paint
+		batch.mesh=group.mesh;batch.instance_count=group.transforms.size()
+		var inv:=node.global_transform.affine_inverse()
+		for i in group.transforms.size():
+			batch.set_instance_transform(i,inv*group.transforms[i])
+			if batch.use_colors:batch.set_instance_color(i,group.dyes[i])
 		node.multimesh=batch
 
 func update_showcases(places: Array) -> void:

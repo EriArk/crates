@@ -8,5 +8,6 @@ void fragment() {
     float rib=(1.0-smoothstep(0.045,0.045+width,abs(fract(phase)-0.5)))*(1.0-smoothstep(0.18,0.62,width));
     float cap=smoothstep(0.09,0.14,min(latitude,1.0-latitude));
     vec3 silk=mix(vec3(0.16,0.12,0.16),paper.rgb*(1.0-0.24*rib),cap);
-    ALBEDO=silk; EMISSION=silk*cap*0.38; ROUGHNESS=0.95;
+    ALBEDO=silk; float bulb=1.-smoothstep(.02,.48,abs(latitude-.5));
+    EMISSION=silk*cap*(.15+.50*bulb)+vec3(.14,.068,.015)*bulb*bulb; ROUGHNESS=0.95;
 }

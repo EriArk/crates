@@ -83,7 +83,7 @@ func park() -> void:
 	piece("box",Vector3(0,3.95,23.18),Vector3(3.9,0.65,0.12),"305950")
 	world.text3d("FESTIVAL PARK",Vector3(0,3.95,23.26),0.009)
 	# Small mosaics break up the large paved surface around the fountain.
-	piece("ring",Vector3(0,0.04,0),Vector3(8.4,0.06,8.4),"c5aa76")
+	# The inner brass band is drawn in the paving shader to avoid grazing-angle shimmer.
 	for i in 8:
 		var a := i*TAU/8
 		piece("box",Vector3(sin(a)*4.5,0.036,cos(a)*4.5),Vector3(0.26,0.025,0.55),"b6c7b1",-a)

@@ -74,5 +74,4 @@ func run() -> void:
 		if arg.begins_with("--output="):
 			var file := FileAccess.open(arg.trim_prefix("--output="),FileAccess.WRITE);file.store_string(JSON.stringify(result,"  "))
 	print(JSON.stringify(result))
-	scene.square.life.stop_sound();await create_timer(0.15).timeout;scene.queue_free();await process_frame;await process_frame
-	quit(0 if failures.is_empty() else 1)
+	await scene.leave_bazaar(0 if failures.is_empty() else 1)

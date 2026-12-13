@@ -1,57 +1,67 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
 ## Bounded visual effects, independent of visitor count or game economy.
-var droplets := MultiMesh.new()
+const SPRING = preload("res://shaders/spring.gdshader")
 var elapsed := 0.0
 var fountain_audio := AudioStreamPlayer3D.new()
 var sound_enabled := true
-var cloth: Array[Node3D] = []
-const COUNT := 192
-
-func water_material(ocean := false) -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code="""shader_type spatial;
-	uniform float frequency = 4.0;
-	uniform vec3 deep_color : source_color = vec3(0.10,0.48,0.57);
-	varying vec3 world;
-	void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
-	void fragment(){
-	 float wave=sin(world.x*frequency+TIME*2.1)*cos(world.z*frequency*0.95-TIME*1.7);
-	 float glint=pow(max(0.0,wave),10.0);
-	 ALBEDO=deep_color+vec3(0.06,0.12,0.12)*wave+vec3(0.25)*glint;
-	 ROUGHNESS=0.28;SPECULAR=0.65;
-	}"""
-	var mat := ShaderMaterial.new();mat.shader=shader
-	if ocean:
-		mat.set_shader_parameter("deep_color",Vector3(0.035,0.19,0.24));mat.set_shader_parameter("frequency",0.32)
-	return mat
-
+# Both pools meet the authored stone lips. A single instanced tube follows
+# the parabolic path from the brass rose to each pool ripple, entirely on GPU.
 func _ready() -> void:
-	var instance := MultiMeshInstance3D.new();add_child(instance)
-	var drop := SphereMesh.new();drop.radius=0.035;drop.height=0.10;drop.radial_segments=6;drop.rings=3
-	var mat := StandardMaterial3D.new();mat.albedo_color=Color("cff9f5");mat.roughness=0.25
-	drop.material=mat;droplets.transform_format=MultiMesh.TRANSFORM_3D;droplets.mesh=drop
-	droplets.instance_count=COUNT;instance.multimesh=droplets
+	var water_mat := ShaderMaterial.new()
+	water_mat.shader=SPRING
+	for shape in [Vector2(1.955,.70),Vector2(.795,1.28)]:
+		var pool:=MeshInstance3D.new()
+		var disk:=CylinderMesh.new()
+		disk.top_radius=shape.x;disk.bottom_radius=shape.x;disk.height=.014
+		disk.cap_bottom=false;disk.radial_segments=48
+		pool.mesh=disk;pool.position.y=shape.y
+		pool.material_override=water_mat
+		pool.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(pool)
+	var mat:=ShaderMaterial.new()
+	mat.shader=SPRING;mat.set_shader_parameter("stream",true)
+	var tube:=CylinderMesh.new()
+	tube.rings=21;tube.radial_segments=6;tube.cap_top=false;tube.cap_bottom=false
+	tube.material=mat
+	var jets:=MultiMesh.new()
+	jets.transform_format=MultiMesh.TRANSFORM_3D;jets.mesh=tube;jets.instance_count=8
+	for i in 8:jets.set_instance_transform(i,Transform3D(Basis(Vector3.UP,TAU*i/8),Vector3.ZERO))
+	jets.custom_aabb=AABB(Vector3(-2,0,-2),Vector3(4,2.7,4))
+	var arcs:=MultiMeshInstance3D.new()
+	arcs.multimesh=jets;arcs.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(arcs)
 	var water: AudioStreamWAV=load("res://assets/audio/fountain.wav")
 	water.loop_mode=AudioStreamWAV.LOOP_FORWARD;water.loop_end=water.data.size()/2
 	fountain_audio.stream=water;fountain_audio.volume_db=-20;fountain_audio.unit_size=3;fountain_audio.max_distance=18
 	add_child(fountain_audio);fountain_audio.position.y=0.8;fountain_audio.play()
-	update_jets()
 
 func set_sound(enabled: bool, paused := false) -> void:
 	sound_enabled=enabled;fountain_audio.stream_paused=not enabled or paused
 
-func update_jets() -> void:
-	# Eight continuous parabolic jets. All droplets land inside the real basin.
-	for i in COUNT:
-		var jet := i%8;var t := fmod(elapsed*0.72+float(i/8)/24.0,1.0)
-		var a := jet*TAU/8.0
-		var p := Vector3(sin(a)*(0.20+2.0*t),1.65+3.8*t-5.0*t*t,cos(a)*(0.20+2.0*t))
-		droplets.set_instance_transform(i,Transform3D(Basis.IDENTITY,p))
+func scatter_petals(at: Vector3) -> void:
+	var quad:=QuadMesh.new()
+	quad.size=Vector2(.11,.075)
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://shaders/petals.gdshader")
+	quad.material=mat
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=hash(at)
+	var drift:=MultiMesh.new()
+	drift.transform_format=MultiMesh.TRANSFORM_3D;drift.use_custom_data=true
+	drift.mesh=quad;drift.instance_count=74
+	for i in drift.instance_count:
+		var p:=Vector3(rng.randf_range(-5,2),.1,rng.randf_range(-4,4))
+		drift.set_instance_transform(i,Transform3D(Basis.IDENTITY,p))
+		drift.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),0))
+	drift.custom_aabb=AABB(Vector3(-6,0,-6),Vector3(14,6.2,12))
+	var petals:=MultiMeshInstance3D.new()
+	petals.position=at;petals.multimesh=drift;petals.visibility_range_end=38
+	petals.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(petals)
 
 func _process(delta: float) -> void:
-	elapsed+=delta;update_jets()
-	for i in cloth.size():cloth[i].rotation.z=sin(elapsed*1.7+i)*0.035
+	elapsed+=delta
 
 func stop_sound() -> void:
 	# Release the looping playback before the audio server is torn down.

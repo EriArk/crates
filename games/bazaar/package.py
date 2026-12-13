@@ -40,7 +40,7 @@ for suffix, arch, machine in [('arm64','aarch64',183),('x86_64','x86_64',62)]:
     with archive.open('rb') as stream:checksum=hashlib.file_digest(stream,'sha256').hexdigest()
     record=dict(id='bazaar',version=version,architecture=arch,kind='game',title='Bazaar (Alpha Preview)',
                 license='GPL-3.0-or-later',entry='bin/bazaar',icon='park.png',repository='https://github.com/EriArk/crates.git',
-                channel='Experimental',compatibility='untested',notes='Try and buy six outfits or individual pieces at THREAD. Visit Moss for food and enter the festival games with Sparks.',
+                channel='Experimental',compatibility='untested',notes='Explore a livelier Festival Park with flowing water, lantern light, drifting petals and fewer draw calls on handhelds.',
                 revision=revision,size=archive.stat().st_size,unpackedSize=sum(p.stat().st_size for p in files.values())+1048576,
                 sha256=checksum,url=f'https://github.com/EriArk/crates/releases/download/bazaar-v{version}/{archive.name}')
     (args.output/f'bazaar-{arch}-record.json').write_text(json.dumps(record,indent=2)+'\n')
