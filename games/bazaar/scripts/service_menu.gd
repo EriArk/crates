@@ -12,6 +12,7 @@ var client = preload("res://scripts/services_client.gd").new()
 var world_data: Dictionary = {}
 var server_items: Array = []
 var store_open := false
+var resolve_needed := false
 var goods_confirmed := false
 var service := "office"
 var page := "places"
@@ -93,6 +94,9 @@ func _ready() -> void:
 	hint.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	footer.add_child(hint)
 	button("Retry",refresh,footer).name="Retry"
+	var resolve:=button("Resolve payment",func():checkout({"action":"resolve"}),footer)
+	resolve.name="Resolve"
+	resolve.hide()
 	add_child(client);client.connected.connect(on_connected)
 	client.unavailable.connect(func(reason: String):world_data={};server_items=[];goods_confirmed=false;next_page="";seller_offers=[];queued_refresh=false;loading=false;status="Service offline";if_visible_render())
 	client.read_failed.connect(failed);client.snapshot.connect(received)
@@ -115,11 +119,9 @@ func open(kind: String, slot := 1) -> void:
 	own_outfit=false
 	fitting_look={}
 	service=kind;page="places" if kind=="office" else "goods" if kind=="stall" else "clothes"
-	if kind=="tea":page="visitor"
-	if kind=="curios":page="store"
+	if kind in ["tea","curios"]:page="store"
 	if kind=="island_office":page="island"
 	focused_row=0;status="";selected=clampi(slot,1,12);server_items=[];goods_confirmed=false;next_page="";show();render()
-	if page=="visitor":return
 	if not client.active:client.connect_host()
 	else:refresh()
 func _input(event: InputEvent) -> void:
@@ -147,7 +149,7 @@ func close() -> void:
 func if_visible_render() -> void:
 	if visible:render()
 func refresh(after := "") -> void:
-	if not visible or page=="visitor":return
+	if not visible:return
 	if not client.active:client.connect_host();return
 	if not client.ready_for_reads:return
 	if not client.pending.is_empty():
@@ -159,8 +161,7 @@ func refresh(after := "") -> void:
 		else:method="bazaar.listings";args={"place_id":row.id}
 	elif page=="sellers":method="bazaar.sellers"
 	elif page=="mine":method="bazaar.own_listings"
-	elif page in ["store","decorator"]:method="bazaar.store"
-	elif page=="clothes":method="bazaar.costumes"
+	elif page in ["clothes","store","decorator"]:method="bazaar.store"
 	if not after.is_empty() and method in ["bazaar.listings","bazaar.own_listings"]:args["after"]=after
 	if client.read(method,args):
 		request_view=view_serial;request_page=page;request_slot=selected;loading=true;status="Checking server…";render()
@@ -169,7 +170,7 @@ func finish_queued() -> bool:
 	queued_refresh=false;refresh();return true
 func checkout(args: Dictionary) -> void:
 	if loading or not client.checkout(args):return
-	receipt_message = "";status="Review in TrainerOS…";loading=true
+	receipt_message = "";status="Review in OctoFox OS…";loading=true
 	render()
 
 func can_trade() -> bool:
@@ -178,7 +179,8 @@ func can_trade() -> bool:
 func failed(method: String, reason: String) -> void:
 	if method=="bazaar.checkout":
 		loading=false
-		receipt_message={"review_cancelled":"Cancelled","checkout_busy":"Another checkout is open","checkout_pending":"Purchase pending · resolve at the office","insufficient_sparks":"Not enough Sparks","place_changed":"Rental terms changed","listing_changed":"This item is no longer offered at that price"}.get(reason,reason.replace("_"," ").capitalize())
+		resolve_needed=reason=="checkout_pending" or (resolve_needed and reason=="review_cancelled")
+		receipt_message={"review_cancelled":"Cancelled","checkout_busy":"Another checkout is open","checkout_pending":"Payment pending","insufficient_sparks":"Not enough Sparks","place_changed":"Rental terms changed","listing_changed":"This item is no longer offered at that price","already_owned":"Already in your collection","offer_changed":"Stock changed · check the new price"}.get(reason,reason.replace("_"," ").capitalize())
 		if visible:refresh()
 		return
 	if method=="bazaar.world":world_data={}
@@ -193,13 +195,21 @@ func received(method: String, value: Dictionary) -> void:
 	# exact open/switch generation, not just the same page name after reopening.
 	if method=="bazaar.checkout":
 		loading=false
+		resolve_needed=false
 		if value.get("viewed",false):
 			receipt_message="";refresh();return
 		receipt_message={"rent":"Stall and keeper are ready","list":"Item listed","buy":"Item delivered to your profile","build":"Island counter built","weekly":"Weekly rent saved","withdraw":"Returned to your bag","reprice":"Asking price updated"}.get(value.get("action",""),"Purchase resolved")
+		if page in ["clothes","store","decorator"]:
+			if value.get("action","")=="store":
+				receipt_message={"tailor":"Added to wardrobe","tea":"Added to inventory · Food","curios":"Purchase complete"}.get(service,"Purchase complete")
+			refresh()
+			return
 		request_view=view_serial;request_page=page;request_slot=selected
 		client.read("bazaar.world")
 		return
-	if method=="bazaar.world":world_data=value
+	if method=="bazaar.world":
+		world_data=value
+		resolve_needed=value.get("checkout_pending",false)
 	if method=="bazaar.sellers":seller_offers=value.get("items",[])
 	if finish_queued():return
 	if not visible or request_view!=view_serial:return
@@ -211,7 +221,7 @@ func received(method: String, value: Dictionary) -> void:
 		goods_confirmed=method in ["bazaar.listings","bazaar.own_listings","bazaar.store"];server_items=value.get("items",[])
 		next_page=str(value.get("next") if value.get("next")!=null else "");status=""
 	if_visible_render()
-	if method=="bazaar.world" and (page=="mine" or page in ["store","decorator"] or page=="goods" and place().has("id")):refresh()
+	if method=="bazaar.world" and (page=="mine" or page=="goods" and place().has("id")):refresh()
 func place() -> Dictionary:
 	for row in world_data.get("places",[]):
 		if int(row.get("slot",0))==selected:return row
@@ -236,20 +246,24 @@ func render() -> void:
 		var tenant=place().get("tenant_name")
 		title.text=("%s’s wares" % tenant) if tenant else "Market wares"
 	note.text = "" if can_trade() or world_data.get("payments_available",false) and client.has_checkout else "ALPHA   /   Purchases closed"
-	if page in ["store","decorator"] and goods_confirmed:note.text="" if store_open and client.has_checkout else "Purchases closed"
+	if page in ["clothes","store","decorator"]:
+		note.text=""
+		if goods_confirmed and not store_open:note.text="Shop closed · Browse only"
+		elif goods_confirmed and not client.has_checkout:note.text="Update OctoFox OS to buy"
 	if not client.endpoint_override.is_empty():note.text=("Test Sparks" if note.text.is_empty() else "Test Sparks · "+note.text)
 	if not receipt_message.is_empty() and not loading:note.text=receipt_message
 	hint.text=status
 	hint.tooltip_text=status
-	hint.visible=not status.is_empty() and page!="visitor"
+	hint.visible=not status.is_empty()
 	find_child("Retry",true,false).visible=hint.visible and not loading
+	find_child("Resolve",true,false).visible=resolve_needed and client.has_checkout and not loading and page in ["clothes","store","decorator"]
 	inspector.visible=office or page=="goods" and not server_items.is_empty()
 	inspector.custom_minimum_size.x=207 if page=="goods" else 250
 	stock_actions.visible=page=="goods" and client.has_checkout
-	tabs.visible=office or service in ["tailor","curios"]
+	tabs.visible=office or service=="curios"
 	focus_after=null
-	if service in ["tailor","curios"]:
-		var sections := [["clothes","Try on"],["store","Buy clothing"]] if service=="tailor" else [["store","Supplies"],["decorator","Scene decorator"]]
+	if service=="curios":
+		var sections := [["store","Supplies"],["decorator","Scene decorator"]]
 		for entry in sections:
 			var key:String=entry[0]
 			var tab:=button(entry[1],switch.bind(key),tabs)
@@ -269,10 +283,9 @@ func render() -> void:
 		"sellers":render_sellers()
 		"clothes":render_clothes()
 		"store","decorator":render_store()
-		"visitor":content.add_child(text("The tea house is opening soon." if service=="tea" else "The curios collection is coming soon.",20))
 		_:render_goods()
 	for node in find_children("*","Button",true,false):
-		if not focus_key.is_empty() and node.get_meta("service_key","")==focus_key:
+		if not node.disabled and not focus_key.is_empty() and node.get_meta("service_key","")==focus_key:
 			focus_after=node
 			break
 	if focus_after:focus_after.grab_focus()
@@ -280,16 +293,22 @@ func render() -> void:
 
 func render_store() -> void:
 	if not goods_confirmed:return
+	if service=="tea":content.add_child(text("Takeaway   /   Eat from your inventory",16,Color("ffcf83")))
 	for offer in server_items:
 		if (offer.kind=="scene") != (page=="decorator"):continue
-		if (offer.kind=="garment") != (service=="tailor"):continue
+		if offer.kind=="garment" or (offer.kind=="food") != (service=="tea"):continue
 		var order={"action":"store","offer":offer.id,"price":int(offer.price)}
-		var tile:=button("%s   ·   %d Sparks"%[offer.title,order.price],checkout.bind(order),content)
+		var benefits:=PackedStringArray()
+		for stat in offer.get("effects",{}):
+			benefits.append("+%d %s"%[int(offer.effects[stat]),{"health":"HP","energy":"EN","mana":"MP"}.get(stat,stat)])
+		var description:=str(offer.title)
+		if not benefits.is_empty():description+="   "+ "  ".join(benefits)
+		var tile:=button("%s   ·   %d Sparks"%[description,order.price],checkout.bind(order),content)
 		if offer.get("owned",false):tile.text=str(offer.title)+"   ·   Owned"
-		tile.disabled=loading or offer.get("owned",false) or not client.has_checkout or not store_open
+		tile.disabled=loading or resolve_needed or offer.get("owned",false) or not client.has_checkout or not store_open
 		tile.set_meta("service_key","store-"+str(offer.id))
 		if not tile.disabled and not focus_after:focus_after=tile
-	if content.get_child_count()==0:content.add_child(text("No stock today.",17))
+	if content.get_child_count()==(1 if service=="tea" else 0):content.add_child(text("No stock today.",17))
 
 func render_island() -> void:
 	var row:=place()
@@ -346,7 +365,12 @@ func select_place(slot: int) -> void:
 		detail.add_child(text("Occupied" if row.get("tenant_id")!=null else "Available" if row.get("weekly_price")!=null else "Rent not set",15))
 	if row.get("expires_at")!=null:detail.add_child(text("Until "+str(row.expires_at),14))
 	detail.add_child(text("%d Sparks per seller, per rental"%int(world_data.seller_price) if world_data.has("seller_price") else "Seller fee unconfirmed",15))
-	button("Choose seller  ›",func():switch("sellers"),detail)
+	if row.get("tenant_id")!=null:
+		button("Browse wares",func():switch("goods"),detail)
+	elif world_data.get("owner_id")!=null and world_data.owner_id==world_data.get("player_id"):
+		detail.add_child(text("You manage this market.",15))
+	else:
+		button("Choose seller  ›",func():switch("sellers"),detail).disabled=not can_trade() or row.get("weekly_price")==null
 	if world_data.get("checkout_pending",false):
 		button("Resolve last checkout",func():checkout({"action":"resolve"}),detail).disabled=not client.has_checkout or loading
 
@@ -478,87 +502,117 @@ func inspect_good(index: int, offers: Control) -> void:
 				edit.disabled=loading or (action=="reprice" and not can_trade())
 		else:detail.add_child(text("Your listing",15))
 
+# A preview can work offline. Only a live quote can ever reach checkout.
+func garment_order(slot: String) -> Dictionary:
+	if not goods_confirmed or not store_open or not client.has_checkout or loading or resolve_needed:return {}
+	if fitting_look.is_empty():return {}
+	var style: String=fitting_look.get("Top" if slot=="set" else slot,"")
+	if slot=="set" and Garment.full_set(style)!=fitting_look:return {}
+	for row in server_items:
+		if row.get("kind")=="garment" and row.get("sku")==style+"."+slot.to_lower():
+			return row
+	return {}
+
+func purchase_garment(slot: String) -> void:
+	var row:=garment_order(slot)
+	if row.is_empty() or row.get("owned",false):return
+	checkout({"action":"store","offer":row.id,"price":int(row.price)})
+
 func render_clothes() -> void:
-	content.add_child(text("Outfit sets",21,Color("ffcf83")))
-	var patterns: Array=server_items if not server_items.is_empty() else [{"id":"costume.traveller","title":"Traveller","price":50},{"id":"costume.mage","title":"Mage","price":50},{"id":"costume.merchant","title":"Merchant","price":50}]
-	var grid := GridContainer.new()
+	var caption:=text("Choose a set",16,Color("ffcf83"))
+	content.add_child(caption)
+	var grid:=GridContainer.new()
 	grid.columns=3
 	content.add_child(grid)
-	var caption := text("",16)
-	content.add_child(caption)
-	var controls := HBoxContainer.new()
+	var set_button:=button("",purchase_garment.bind("set"),content)
+	set_button.set_meta("service_key","buy-set")
+	var controls:=HBoxContainer.new()
 	content.add_child(controls)
-	var pieces := GridContainer.new()
+	var pieces:=GridContainer.new()
 	pieces.columns=2
 	content.add_child(pieces)
-	var refresh_labels := func():
-		for index in pieces.get_child_count():
+	var update:=func():
+		for index in grid.get_child_count():
+			grid.get_child(index).set_pressed_no_signal(fitting_look==Garment.full_set(Garment.STYLES[index]))
+		var offer:=garment_order("set")
+		set_button.visible=not offer.is_empty()
+		if not offer.is_empty():
+			set_button.disabled=offer.get("owned",false)
+			set_button.text="Set owned" if set_button.disabled else "Buy all 4 pieces   ·   %d Sparks"%int(offer.price)
+			if not set_button.disabled and int(offer.get("pieces_owned",0))>0:
+				set_button.text+="   (%d already owned)"%int(offer.pieces_owned)
+		caption.text="Your current outfit" if own_outfit else "Choose a set   /   Mix individual pieces below"
+		for index in Garment.SLOTS.size():
 			var slot: String=Garment.SLOTS[index]
 			var style: String=fitting_look.get(slot,"")
-			var part_button := pieces.get_child(index) as Button
-			part_button.visible=not style.is_empty()
-			if part_button.visible:part_button.text="%s  ›"%Garment.NAMES[style][index]
-	var available_styles: Array[String]=[]
-	for row in patterns:
-		var style:=str(row.get("id","")).trim_prefix("costume.")
-		if style in Garment.STYLES:available_styles.append(style)
+			var pair:=pieces.get_child(index)
+			pair.visible=not style.is_empty()
+			if not pair.visible:continue
+			pair.get_child(0).text=Garment.NAMES[style][index]+"  ›"
+			var buy: Button=pair.get_child(1)
+			var part:=garment_order(slot)
+			buy.visible=not part.is_empty()
+			if not part.is_empty():
+				buy.disabled=part.get("owned",false)
+				buy.text="Owned" if buy.disabled else "Buy %d"%int(part.price)
+				buy.tooltip_text="In your wardrobe" if buy.disabled else "Buy %s for %d Sparks"%[Garment.NAMES[style][index],int(part.price)]
 	for slot: String in Garment.SLOTS:
-		var cycle := func():
-			if fitting_look.is_empty() or available_styles.is_empty():return
-			var index := available_styles.find(fitting_look[slot])
-			fitting_look[slot]=available_styles[(index+1)%available_styles.size()]
+		var pair:=HBoxContainer.new()
+		pair.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		pieces.add_child(pair)
+		var cycle:=func():
+			if fitting_look.is_empty():return
+			var i:=Garment.STYLES.find(fitting_look[slot])
+			fitting_look[slot]=Garment.STYLES[(i+1)%Garment.STYLES.size()]
 			outfit_selected.emit(fitting_look)
-			caption.text="Custom fitting"
-			refresh_labels.call()
-		var part := button("",cycle,pieces)
-		part.tooltip_text="Change "+slot.to_lower()
+			update.call()
+		var part:=button("",cycle,pair)
 		part.set_meta("service_key","piece-"+slot)
-	var first_render := fitting_look.is_empty() and not own_outfit
-	for i in patterns.size():
-		var row: Dictionary=patterns[i]
-		var key:=str(row.get("id","")).trim_prefix("costume.")
-		var card := VBoxContainer.new()
-		grid.add_child(card)
-		var sketch = preload("res://scripts/catalogue_art.gd").new()
-		sketch.design=key
-		sketch.custom_minimum_size=Vector2(78,100)
-		sketch.mouse_filter=Control.MOUSE_FILTER_STOP
-		card.add_child(sketch)
-		var price := "%s set  ·  %s Sparks%s"%[row.title,str(int(row.price)) if row.has("price") else "?"," planned" if server_items.is_empty() else ""]
-		var choose := func():
-			focused_row=i
+		part.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		part.clip_text=true
+		part.tooltip_text="Try next "+slot.to_lower()
+		var buy:=button("",purchase_garment.bind(slot),pair)
+		buy.set_meta("service_key","buy-"+slot)
+		for b in [part,buy]:
+			b.add_theme_font_size_override("font_size",14)
+			b.custom_minimum_size.y=36
+	var first:=not own_outfit and fitting_look.is_empty()
+	if first:
+		fitting_look=Garment.full_set(Garment.STYLES[0])
+		outfit_selected.emit(fitting_look)
+	for key: String in Garment.STYLES:
+		var choose:=func():
+			if fitting_look==Garment.full_set(key):return
 			own_outfit=false
 			fitting_look=Garment.full_set(key)
 			outfit_selected.emit(fitting_look)
-			caption.text=price if not fitting_look.is_empty() else "Sample unavailable"
-			refresh_labels.call()
-		var tile := button(str(row.title),choose,card)
+			update.call()
+		var tile:=button(key.capitalize(),choose,grid)
 		tile.set_meta("service_key","pattern-"+key)
-		sketch.set_meta("pattern_tile",tile)
+		tile.toggle_mode=true
+		tile.pressed.connect(func():tile.set_pressed_no_signal(true))
 		tile.focus_entered.connect(choose)
-		sketch.gui_input.connect(func(event):
-			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:tile.grab_focus();choose.call())
-		if first_render and i==0:
-			focus_after=tile
-			choose.call()
-		elif fitting_look==Garment.full_set(key) and not fitting_look.is_empty():
-			caption.text=price
-			focus_after=tile
-	if caption.text.is_empty():caption.text="Custom fitting"
-	button("↶  Turn",func():turn_model.emit(PI/4),controls).set_meta("service_key","turn-left")
-	button("Turn  ↷",func():turn_model.emit(-PI/4),controls).set_meta("service_key","turn-right")
-	var compare := func():
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size.y=58
+		tile.icon=preload("res://scripts/catalogue_art.gd").LOOKS[key]
+		tile.add_theme_constant_override("icon_max_width",45)
+		tile.add_theme_font_size_override("font_size",15)
+		tile.expand_icon=true
+		if fitting_look==Garment.full_set(key):focus_after=tile
+	for direction in [1,-1]:
+		var turn:=button("↶  Turn" if direction==1 else "Turn  ↷",func():turn_model.emit(direction*PI/4),controls)
+		turn.set_meta("service_key","turn-left" if direction==1 else "turn-right")
+		turn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var compare:=func():
 		own_outfit=true
 		fitting_look={}
 		outfit_selected.emit(fitting_look)
-		caption.text="Your current outfit"
-		refresh_labels.call()
-	var own_button := button("Own outfit",compare,controls)
+		update.call()
+	var own_button:=button("Own outfit",compare,controls)
 	own_button.set_meta("service_key","own-outfit")
-	if own_outfit:
-		focus_after=own_button
-		compare.call()
-	refresh_labels.call()
+	own_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if own_outfit:focus_after=own_button
+	update.call()
 
 func destroy_preview() -> void:
 	if is_instance_valid(preview_population):preview_population.queue_free()

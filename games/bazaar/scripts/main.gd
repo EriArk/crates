@@ -436,7 +436,7 @@ func _process(_delta: float) -> void:
 		var target: Vector3=nearest.position
 		visitor.attend(nearest.get("attention",target+Vector3.UP*1.5))
 	if prompt.visible:
-		var verb: String={"tea":"Visit Moss","curios":"Browse curios","stall":"Browse wares","office":"View rental map","tailor":"Visit fitting room"}.get(nearest.get("service",""),nearest.title)
+		var verb: String={"tea":"Buy food","curios":"Browse curios","stall":"Browse wares","office":"View rental map","tailor":"Try on & buy clothes"}.get(nearest.get("service",""),nearest.title)
 		prompt.text="E / A  ·  "+verb
 
 func _unhandled_input(event: InputEvent) -> void:

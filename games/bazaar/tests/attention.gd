@@ -17,6 +17,8 @@ func run() -> void:
 	var walker=scene.visitor
 	var fixture := OS.get_environment("BAZAAR_TEST_DESCRIPTOR")
 	if not fixture.is_empty():
+		await process_frame
+		if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
 		walker.client.disconnect_host()
 		walker.appearance(JSON.parse_string(FileAccess.get_file_as_string(fixture)))
 	var deadline := Time.get_ticks_msec()+25000
@@ -42,7 +44,7 @@ func run() -> void:
 	var booth=scene.square.fitting_booth
 	for i in 14:booth._process(.1)
 	var menu=scene.services
-	var tile=menu.content.get_child(1).get_child(1).get_child(1)
+	var tile=menu.content.get_child(1).get_child(1)
 	tile.grab_focus()
 	await process_frame
 	for i in 14:booth._process(.1)

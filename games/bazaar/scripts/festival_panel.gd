@@ -24,6 +24,7 @@ var mode:=""
 var local_pid:=-1
 var receipt:=""
 var local_line:=""
+var local_reservation:=""
 var last_board:={}
 var called:=""
 var timer:=0.0
@@ -109,8 +110,9 @@ func open(kind: String) -> void:
 	wallet.select("" if mode=="arena" else mode)
 	_refresh()
 	if not play.disabled:play.grab_focus()
-	elif not join.disabled:join.grab_focus()
-	else:back.grab_focus()
+	elif join.visible and not join.disabled:join.grab_focus()
+	elif lobby.visible:lobby.grab_focus()
+	elif wallet.pending.is_empty():back.grab_focus()
 
 func _cup_changed() -> void:
 	var snap:Dictionary=cup.snapshot
@@ -143,9 +145,12 @@ func _refresh() -> void:
 	tally.visible=false
 	join.visible=mode=="arena"
 	lobby.visible=mode=="arena" and cup.available
-	play.disabled=false
+	if play.has_focus():focus_ticket=true
 	if mode in ["gallery","rings","golf_local","golf_online"]:
 		_ticket_view()
+		if focus_ticket and not play.disabled:
+			if not back.has_focus() and not bag.has_focus():play.grab_focus()
+			focus_ticket=false
 		return
 	headline.text="FESTIVAL CUP    /    POCKET GOLF"
 	var rows:=PackedStringArray()
@@ -158,6 +163,10 @@ func _refresh() -> void:
 	if not last_board.is_empty() and not local_line.is_empty():info.text+="   ·   "+local_line
 	play.text="Local pair · tickets"
 	play.disabled=_golf_path().is_empty() or local_pid>0 or cup.snapshot.get("joined",false)
+	if not cup.snapshot.get("joined",false):
+		if local_line.is_empty() and _golf_path().is_empty():info.text="Install Pocket Golf from Crates to play the local cup."
+		elif cup.available and not _online_ready() and last_board.is_empty() and local_line.is_empty():
+			info.text="Local pair shares a controller. For online play, open a two-player Pocket Golf lobby."
 	join.text="Withdraw" if cup.snapshot.get("joined",false) else "Online entry · tickets"
 	join.disabled=not cup.available or local_pid>0 or cup.snapshot.get("phase","") in ["launching","playing"] or (not cup.snapshot.get("joined",false) and not _online_ready())
 
@@ -167,8 +176,17 @@ func _golf_path() -> String:
 		var bin_dir := OS.get_executable_path().get_base_dir()
 		var helper := bin_dir.path_join("festival-golf")
 		if FileAccess.file_exists(helper):
+			if OS.get_environment("XDG_RUNTIME_DIR").is_empty() or (FileAccess.get_unix_permissions(helper)&FileAccess.UNIX_EXECUTE_OWNER)==0:return ""
 			var store := bin_dir.get_base_dir().get_base_dir().get_base_dir()
-			return helper if FileAccess.file_exists(store.path_join("active/pocket-golf.json")) and not OS.get_environment("XDG_RUNTIME_DIR").is_empty() else ""
+			var record:=store.path_join("active/pocket-golf.json")
+			if not FileAccess.file_exists(record):return ""
+			var data=JSON.parse_string(FileAccess.get_file_as_string(record))
+			if not data is Dictionary or data.get("id")!="pocket-golf":return ""
+			var folder:=str(data.get("object",""))
+			var entry:=str(data.get("entry",""))
+			if not folder.begins_with("pocket-golf-") or folder.contains("/") or not entry.begins_with("bin/") or entry.contains(".."):return ""
+			var binary:=store.path_join("objects").path_join(folder).path_join(entry)
+			return helper if FileAccess.file_exists(binary) and FileAccess.get_unix_permissions(binary)&FileAccess.UNIX_EXECUTE_OWNER else ""
 	if path.is_empty():
 		path=OS.get_environment("HOME").path_join(".local/share/traineros-development/pocket-golf-art-preview/current/launch")
 	return path if path.is_absolute_path() and FileAccess.file_exists(path) and not OS.get_environment("XDG_RUNTIME_DIR").is_empty() else ""
@@ -196,9 +214,6 @@ func _wallet_changed() -> void:
 			if ticket.is_empty():ground.end()
 			else:ground.restore(history)
 	_refresh()
-	if focus_ticket and not wallet.offer.is_empty() and not play.disabled:
-		focus_ticket=false
-		play.grab_focus()
 
 func _recorded(kind: String, value: Dictionary) -> void:
 	if not visible or mode!=kind:return
@@ -263,7 +278,17 @@ func _ticket_view() -> void:
 		play.disabled=busy or (mode=="golf_local" and local_pid>0) or not wallet.offer.get("payments_available",false) or (mode=="golf_online" and not _online_ready())
 		if not wallet.offer.get("payments_available",false):info.text+="    ·    Ticket sales closed"
 	if not wallet.message.is_empty():info.text=wallet.message if not paid else info.text+"    ·    "+wallet.message
-	if wallet.offer.is_empty():headline.text+="   /   TICKETS"
+	if wallet.offer.is_empty():
+		headline.text+="   /   TICKETS"
+		if busy:play.text="Checking…"
+	elif not wallet.offer.get("checkout_pending",false):
+		if mode=="golf_local" and _golf_path().is_empty():
+			play.disabled=true
+			info.text="Install Pocket Golf from Crates to play."
+		elif mode=="golf_online" and not _online_ready():
+			play.disabled=true
+			info.text="Return to the cup desk and open a two-player Pocket Golf lobby."
+
 	if not wallet.endpoint_override.is_empty():headline.text+="   /   TEST SPARKS"
 
 func _play() -> void:
@@ -272,9 +297,13 @@ func _play() -> void:
 		open("golf_local")
 		return
 	if wallet.offer.is_empty():
+		focus_ticket=true
 		wallet.select(mode)
 		return
-	if mode=="golf_local" and _local_reserved() and wallet.ticket().complete:
+	if mode=="golf_local" and _golf_path().is_empty() and not wallet.offer.get("checkout_pending",false):
+		_refresh()
+		return
+	if mode=="golf_local" and _local_reserved() and wallet.ticket().complete and not wallet.offer.get("checkout_pending",false):
 		_launch_local()
 		return
 	if not wallet.playable() or wallet.offer.get("checkout_pending",false):
@@ -301,7 +330,11 @@ func _launch_local() -> void:
 	var ticket:=Crypto.new().generate_random_bytes(16).hex_encode()
 	receipt=OS.get_environment("XDG_RUNTIME_DIR").path_join("festival-"+ticket+".json")
 	local_pid=OS.create_process(_golf_path(),["--","--festival-pair="+ticket])
-	if local_pid>0:DirAccess.remove_absolute(_reservation_path())
+	if local_pid>0:
+		local_reservation=_reservation_path()
+	else:
+		wallet.message="Pocket Golf could not start. Your entry is saved."
+
 	local_line="Local cup in progress" if local_pid>0 else "Pocket Golf could not start."
 	_refresh()
 
@@ -334,8 +367,13 @@ func _process(delta: float) -> void:
 	if timer>0:return
 	timer=.25
 	if OS.is_process_running(local_pid):return
+	var launch_failed:=OS.get_process_exit_code(local_pid)!=0 and not FileAccess.file_exists(receipt)
 	local_pid=-1
-	local_line="Local cup ended without a score."
+	if launch_failed:
+		local_line="Start failed · retry your saved entry"
+	else:
+		DirAccess.remove_absolute(local_reservation)
+		local_line="Local cup ended without a score."
 	var file:=FileAccess.open(receipt,FileAccess.READ)
 	if file and file.get_length()<1024:
 		var result=JSON.parse_string(file.get_as_text())

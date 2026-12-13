@@ -79,8 +79,8 @@ func run() -> void:
 	await create_timer(1.1).timeout
 	check(booth.displayed==booth.Garment.full_set("traveller") and is_instance_valid(booth.garment),"First costume fitted")
 	var patterns=menu.content.get_child(1)
-	patterns.get_child(1).get_child(1).grab_focus()
-	patterns.get_child(2).get_child(1).grab_focus()
+	patterns.get_child(1).grab_focus()
+	patterns.get_child(2).grab_focus()
 	for frame in 150:
 		await process_frame
 		if booth.displayed==booth.Garment.full_set("merchant"):break
@@ -88,15 +88,15 @@ func run() -> void:
 	await capture("fitting-closed")
 	for index in 3:
 		var choice: String=["traveller","mage","merchant"][index]
-		patterns.get_child(index).get_child(1).grab_focus()
+		patterns.get_child(index).grab_focus()
 		await create_timer(1.25).timeout
 		check(booth.displayed==booth.Garment.full_set(choice) and booth.curtain<.05 and is_instance_valid(booth.garment),"Revealed "+choice)
 		await capture("fitting-"+choice)
-	var boots_button=menu.content.get_child(4).get_child(2)
+	var boots_button=menu.content.get_child(4).get_child(2).get_child(0)
 	boots_button.grab_focus()
 	boots_button.pressed.emit()
 	await create_timer(1.1).timeout
-	check(booth.displayed.Boots=="traveller" and booth.displayed.Top=="merchant","Boots change independently behind the curtain")
+	check(booth.displayed.Boots=="captain" and booth.displayed.Top=="merchant","Boots change independently behind the curtain")
 	menu.render()
 	check(menu.fitting_look==booth.displayed,"Refresh preserves mixed pieces")
 	var facing: float=scene.visitor.anchor.rotation.y
@@ -156,20 +156,21 @@ func run() -> void:
 	scene.visitor.position=Vector3(270,0,4);scene._process(0);scene.inspect_spot()
 	check(scene.visitor.position.x<100,"Office exit returns to town")
 	menu.show();menu.queued_refresh=false
-	var offered=[{"id":"cap","kind":"garment","title":"Market beret","price":35},
+	var offered=[{"id":"meal.steak","kind":"food","title":"Seared steak","effects":{"health":35},"price":10},
+		{"id":"cap","kind":"garment","title":"Market beret","price":35},
 		{"id":"case","kind":"material","title":"Empty cartridge","price":12},
 		{"id":"profile.aurora","kind":"scene","title":"Aurora","owned":true,"price":250}]
 	menu.client.has_checkout=true
-	for key in ["tailor","curios","decorator"]:
-		menu.service="tailor" if key=="tailor" else "curios"
+	for key in ["tea","curios","decorator"]:
+		menu.service="tea" if key=="tea" else "curios"
 		menu.page="decorator" if key=="decorator" else "store"
 		menu.request_view=menu.view_serial;menu.request_page=menu.page;menu.request_slot=menu.selected
 		menu.received("bazaar.store",{"items":offered,"payments_available":true})
-		check(menu.content.get_child_count()==1,"Only appropriate inventory at "+key)
-		var tile=menu.content.get_child(0)
+		check(menu.content.get_child_count()==(2 if key=="tea" else 1),"Only appropriate inventory at "+key)
+		var tile=menu.content.get_child(-1)
 		check(tile.disabled==(key=="decorator"),"Owned scene cannot be bought twice")
 		menu.received("bazaar.store",{"items":offered,"payments_available":false})
-		check(menu.content.get_child(0).disabled,"Closed market blocks checkout at "+key)
+		check(menu.content.get_child(-1).disabled,"Closed market blocks checkout at "+key)
 	var result := {"pass":failures.is_empty(),"failures":failures,"seller_previews":12,"stalls":12,"rooms":4}
 	var file := FileAccess.open(output+"/services.json",FileAccess.WRITE);file.store_string(JSON.stringify(result,"  "))
 	print(JSON.stringify(result));scene.audio.stop_all();await create_timer(.2).timeout;scene.queue_free();await process_frame;await process_frame;quit(0 if failures.is_empty() else 1)

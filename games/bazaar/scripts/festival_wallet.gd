@@ -35,7 +35,7 @@ func select(value: String) -> void:
 func refresh() -> void:
 	if game.is_empty():return
 	if not has_festival or not has_checkout:
-		message="Festival tickets need an updated TrainerOS host."
+		message="Update OctoFox OS to use festival tickets."
 	elif not read("bazaar.festival",{"game":game}):
 		needs_refresh=true
 	changed.emit()
@@ -70,10 +70,10 @@ func playable() -> bool:
 	return not ticket().is_empty() and not ticket().complete and pending.is_empty() and ready_for_reads
 
 func buy() -> void:
-	if offer.is_empty() or not pending.is_empty():return
+	if offer.is_empty() or not pending.is_empty() or not ready_for_reads:return
 	message=""
 	if offer.get("checkout_pending",false):checkout({"action":"resolve"})
-	elif offer.get("payments_available",false):checkout({"action":"festival","game":game,"price":offer.price})
+	elif not playable() and offer.get("payments_available",false):checkout({"action":"festival","game":game,"price":offer.price})
 	changed.emit()
 
 func submit(p: Vector2) -> bool:

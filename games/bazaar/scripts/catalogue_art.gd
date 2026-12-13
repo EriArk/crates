@@ -2,6 +2,9 @@
 extends Control
 ## Product renders from the same four garment meshes used on the fitting podium.
 const LOOKS := {
+	"captain":preload("res://assets/outfits/captain.png"),
+	"polar":preload("res://assets/outfits/polar.png"),
+	"botanist":preload("res://assets/outfits/botanist.png"),
 	"traveller":preload("res://assets/outfits/traveller.png"),
 	"mage":preload("res://assets/outfits/mage.png"),
 	"merchant":preload("res://assets/outfits/merchant.png")

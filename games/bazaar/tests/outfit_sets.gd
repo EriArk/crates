@@ -17,6 +17,8 @@ func run() -> void:
 	var walker=scene.visitor
 	var fixture := OS.get_environment("BAZAAR_TEST_DESCRIPTOR")
 	if not fixture.is_empty():
+		await process_frame
+		if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
 		walker.client.disconnect_host()
 		walker.appearance(JSON.parse_string(FileAccess.get_file_as_string(fixture)))
 	var deadline:=Time.get_ticks_msec()+25000
@@ -62,7 +64,7 @@ func run() -> void:
 		walker.anchor.rotation.y=yaw
 		for index in 4:
 			var previous: Dictionary=booth.displayed.duplicate()
-			var piece: Button=menu.content.get_child(4).get_child(index)
+			var piece: Button=menu.content.get_child(4).get_child(index).get_child(0)
 			piece.grab_focus();piece.pressed.emit()
 			await create_timer(1.05).timeout
 			for i in 4:
@@ -75,4 +77,5 @@ func run() -> void:
 	scene.hide_menu()
 	check(walker.visual.get_instance_id()==original_id,"Preserve profile avatar")
 	print("BAZAAR_OUTFIT_SETS ",JSON.stringify({"pass":failures.is_empty(),"failures":failures}))
-	scene.queue_free();await process_frame;await process_frame;quit(0 if failures.is_empty() else 1)
+	walker.clear_identity("test")
+	await scene.leave_bazaar(0 if failures.is_empty() else 1)

@@ -1,8 +1,8 @@
 # Bazaar — Festival market
 
-On a device with a running lab host, open the field menu and choose **Enter test
-market**. Vale's park map shows the weekly rent. Choose a keeper and review the
-full price in TrainerOS. At your counter select **List profile item**, pick the item in your bag,
+Open **Online → Bazaar → Festival Park** with your OctoFox account.
+Vale's park map shows the weekly rent. Choose a keeper and review the
+full price in OctoFox OS. At your counter select **List profile item**, pick the item in your bag,
 then adjust the asking price with left/right or enter it directly. Another player
 can see up to three goods on the counter before opening it. Move up/down to inspect the shelf. Press **A** on a row or tap it to
 review the item and the price together. **Profile inventory** shows the delivered item. If a reply is lost,
@@ -21,7 +21,7 @@ At a rented counter, select a listed item to **Change price** or **Take back**. 
 
 ## First festival
 
-Festival tickets cost 10 Sparks. TrainerOS shows the price and asks the active
+Festival tickets cost 10 Sparks. OctoFox OS shows the price and asks the active
 player to confirm. Unused attempts stay with the profile if the player leaves.
 In the field menu, **Enter festival test · Ren** switches both the festival and
 inventory to the separate test wallet on a device provisioned with the lab.
@@ -64,8 +64,11 @@ and syllables can be regenerated with Python 3 and ffmpeg using
 
 ## THREAD outfit sets
 
-Choose Traveller, Mage or Merchant at THREAD to preview a complete four-piece
-set. The four item buttons cycle the top, trousers, footwear and hat independently.
+Choose Traveller, Mage, Merchant, Captain, Botanist or Polar at THREAD. A full
+set costs 50 Sparks and gives you four wearable inventory items. Each piece
+can be traded and dyed separately. The four item buttons cycle the top,
+trousers, footwear and hat independently. Use the small Buy button beside
+a piece to order it. A mixed look never submits an unrelated full set.
 Own outfit restores the clothes from the active SDK profile.
 
 Bazaar loads the active host avatar on entry and when its resolved model changes.
@@ -105,12 +108,14 @@ Version 0.0.4 corrects the SDK arms-down / donor T-pose mismatch, shoulder helpe
 and finger motion. [Deformation review and before/after](docs/ANIMATION_REPAIR.md).
 Missing host/assets use a labelled guest capsule. Revocation or disconnection
 removes profile identity and its retargeter. No personal model is bundled.
-The public economy stays closed. Staffed rentals and profile loot trading are playable with the isolated test wallets.
+The official park uses your OctoFox account. The separate test wallet only
+appears on devices set up with a lab host. Moss & Tea sells eight takeaway meals.
+Buy food at the counter, then use it from the ship inventory.
 
 [Rental office, NPC selection and trading preparation](docs/SERVICES.md): walk to
 the office for twelve numbered places and native seller previews. NPCs cost 100
-Sparks per rental; three planned new costumes are 50 each in alpha. The service
-interfaces use TrainerOS to read the Backend and review supported checkouts.
+Sparks per rental. Initial weekly rent is 150 Sparks. The service
+interfaces use OctoFox OS to read the Backend and review supported checkouts.
 The tailor continues to offer free previews.
 
 ## Run from source
@@ -145,11 +150,10 @@ shop entrances, the fitting room and player counters. Two handhelds can trade
 profile items through their separate test hosts and a shared test Backend.
 The installed shell opens the island from Online → Bazaar → Official Bazaar.
 
-Live spending is closed. Multiplayer admission, host migration, parallel realms
-and transfers from game saves are still pending.
+Player-owned worlds remain previews. Host migration, parallel realms and
+transfers from game saves are still pending.
 
-Separate Crates branch `codex/bazaar-world-20261114`; no merge or public catalogue
-release. The previous private 0.0.9 delivery is recorded separately. [Earlier polish/camera evidence](docs/POLISH.md).
+The previous private 0.0.9 delivery is recorded separately. [Earlier polish/camera evidence](docs/POLISH.md).
 The [island design report](docs/ISLAND.md) records version 0.0.2.
 The [first square report](docs/FIRST_SQUARE.md) is historical version 0.0.1.
 
