@@ -166,8 +166,13 @@ shop entrances, the fitting room and player counters. Two handhelds can trade
 profile items through their separate test hosts and a shared test Backend.
 The installed shell opens the island from Online → Bazaar → Official Bazaar.
 
-Player-owned worlds remain previews. Host migration, parallel realms and
-transfers from game saves are still pending.
+The pause menu switches between Public, Friends and Solo. Festival Park and
+Mika’s island automatically group up to four visitors per instance on updated
+shells. A visitor hosts the group and another can take over after departure.
+Residents on the square follow the host’s routes. Trading remains server-side.
+See the [shared SDK](https://github.com/EriArk/OctoFox-OS/blob/main/sdk/WORLD_SESSIONS.md)
+for rollout requirements. Other personal layouts are previews. Transfers from
+game saves are still pending.
 
 The previous private 0.0.9 delivery is recorded separately. [Earlier polish/camera evidence](docs/POLISH.md).
 The [island design report](docs/ISLAND.md) records version 0.0.2.

@@ -244,11 +244,20 @@ func _ready() -> void:
 		menu.add_child(festival_lab_button)
 		menu.move_child(festival_lab_button,menu.get_child_count()-2)
 		festival_lab_button.hide()
-		if personal:
-			island_visit=preload("island_visit.gd").new()
-			island_visit.visitor=visitor
-			square.add_child(island_visit)
-			island_visit.use_endpoint(services.client.endpoint_override)
+		var presence:=Button.new()
+		presence.text="Public";dress_button(presence)
+		presence.add_theme_font_size_override("font_size",14)
+		presence.custom_minimum_size=Vector2(190,32)
+		var heading:=HBoxContainer.new()
+		menu.remove_child(category);menu.add_child(heading);menu.move_child(heading,0)
+		category.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		heading.add_child(category);heading.add_child(presence)
+		island_visit=preload("island_visit.gd").new()
+		island_visit.visitor=visitor
+		island_visit.population=population
+		island_visit.mode_button=presence
+		square.add_child(island_visit)
+		island_visit.use_endpoint(services.client.endpoint_override)
 		counter_tests=HBoxContainer.new()
 		menu.add_child(counter_tests)
 		menu.move_child(counter_tests,menu.get_child_count()-2)

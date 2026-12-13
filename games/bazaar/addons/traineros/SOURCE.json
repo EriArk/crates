@@ -27,5 +27,14 @@
       "panel_symbols.gd": "fd8f30bce833d899978d9395a98bf9cef6572101d4ac688d4f33a5cc780e3fa0",
       "interaction_cue.gd": "e4a8c59acf93247056405de1bbf74db436355aebcdba2bb9aeb8570d368e9a3b"
     }
+  },
+  "world_sessions": {
+    "repository": "https://github.com/EriArk/OctoFox-OS",
+    "commit": "1eab44514c3a81ecc0fe106980ec976ff567cf08",
+    "upstream": "sdk/godot",
+    "files": {
+      "world_records.gd": "d7c573932c313c1d04ae130f893f5a2cac967d13e36293d472164ae25044cbe1",
+      "world_session.gd": "43383653404e5cc65635b01b69abfd9382145de608aefae99ad70ade165dbc67"
+    }
   }
 }

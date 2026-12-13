@@ -28,6 +28,8 @@ var birds: Array[Dictionary] = []
 var counter_staff := {}
 var hired_sellers: Array[Dictionary] = []
 var ambient_paused := false
+var shared_guests:={}
+var follow_routes:=false
 var decisions := 0.0
 var complexion_materials: Dictionary = {}
 var figure_bounds: Dictionary = {}
@@ -184,9 +186,14 @@ func _physics_process(delta: float) -> void:
 	decisions-=delta
 	if decisions<=0:
 		decisions=0.25;update_activity()
-	if ambient_paused:return
 	for actor in residents+hired_sellers:
-		if actor.active:update_resident(actor,delta)
+		if not actor.route.is_empty():
+			if follow_routes:continue
+			if not shared_guests.is_empty():
+				update_resident(actor,delta)
+				continue
+		if not ambient_paused and actor.active:update_resident(actor,delta)
+	if ambient_paused:return
 	for bird in birds:
 		if bird.active:update_bird(bird,delta)
 
@@ -212,6 +219,9 @@ func update_resident(actor: Dictionary, delta: float) -> void:
 	actor.wait=maxf(0.0,actor.wait-delta)
 	# Stop for the real visitor. No collision body means NPCs cannot trap a player
 	# at an entrance; paths themselves are checked against the static world.
+	for pose in shared_guests.values():
+		if Vector3(pose[0],pose[1],pose[2]).distance_squared_to(node.global_position)<1.35*1.35:
+			play(actor,"Idle");return
 	if to_player.length()<1.35 or actor.wait>0:
 		play(actor,"Idle");return
 	if direction.length()<0.06:
