@@ -68,7 +68,20 @@ func run() -> void:
 	tap_pad(JOY_BUTTON_B)
 	check(not world.modal,"Back closes the field menu")
 	await visit(ground.STALL+Vector3(0,0,1.45),"rings")
-	check(not ground.active and not desk.wallet.playable(),"No free ring round")
+	check(not ground.active and not desk.wallet.playable() and desk.practice.visible,"Free practice alongside tickets")
+	desk.practice.emit_signal("pressed")
+	for i in 3:
+		ground.endpoint=ground.TARGETS[i]
+		tap_pad(JOY_BUTTON_A)
+		for n in 100:
+			if not ground.flying:break
+			await physics_frame
+	check(desk.tries.size()==3 and ground.score==6 and desk.play.text=="Again","Practice scoring and replay")
+	tap_pad(JOY_BUTTON_A)
+	check(desk.tries.is_empty() and ground.thrown==0 and desk.wallet.attempts==0 and desk.wallet.orders.is_empty(),"No paid attempts in practice")
+	await capture("practice-rings")
+	tap_pad(JOY_BUTTON_B)
+	await visit(ground.STALL+Vector3(0,0,1.45),"rings")
 	# Recorded SDK replies drive the same throw, resume and result UI as the live host.
 	var shots:Array=[]
 	desk.wallet._received("bazaar.festival",snapshot_for("rings",shots.duplicate(),3))
@@ -105,6 +118,17 @@ func run() -> void:
 	check(ground.rings.back().position.distance_to(missed_at)<.001 and ground.score==0,"Reopening reproduces a missed throw and its resting place")
 	desk.close()
 	check(not world.modal and world.visitor.input_enabled and ground.rings.is_empty(),"Walking and camera restored")
+	await visit(ground.gallery.SITE+Vector3(0,0,1.28),"gallery")
+	desk.practice.emit_signal("pressed")
+	var practice_target:Vector2=ground.gallery.MARKS[1]
+	ground.gallery.point(practice_target+Vector2.RIGHT*ground.gallery.rail_offset(0,ground.gallery.rail_time+ground.gallery.TRAVEL))
+	var submitted:int=desk.wallet.attempts
+	tap_pad(JOY_BUTTON_A)
+	check(desk.tries.size()==1 and desk.tries[0].points==1 and desk.wallet.attempts==submitted,"Local gallery hit")
+	desk.wallet._received("bazaar.festival",snapshot_for("gallery",[],5))
+	check(desk.training and desk.tries.size()==1,"Late wallet reply cannot replace practice")
+	await capture("practice-gallery")
+	tap_pad(JOY_BUTTON_B)
 	await visit(ground.gallery.SITE+Vector3(0,0,1.28),"gallery")
 	desk.wallet.message=""
 	desk.wallet._received("bazaar.festival",snapshot_for("gallery",[],5))

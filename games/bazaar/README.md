@@ -30,6 +30,8 @@ At a rented counter, select a listed item to **Change price** or **Take back**. 
 
 ## First festival
 
+Select **Free practice** at Toy Gallery or Wanage to play without spending Sparks. Practice scores stay at the stall and award no prizes. Back leaves practice. An unfinished prize round resumes first.
+
 Festival tickets cost 10 Sparks. OctoFox OS shows the price and asks the active
 player to confirm. Unused attempts stay with the profile if the player leaves.
 In the field menu, **Enter festival test · Ren** switches both the festival and

@@ -17,6 +17,9 @@ var compact_row:=HBoxContainer.new()
 var column:=VBoxContainer.new()
 var actions:=HBoxContainer.new()
 var play:=Button.new()
+var practice:=Button.new()
+var training:=false
+var tries:Array[Dictionary]=[]
 var join:=Button.new()
 var lobby:=Button.new()
 var bag:=Button.new()
@@ -59,12 +62,14 @@ func _ready() -> void:
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	actions.alignment=BoxContainer.ALIGNMENT_END
 	actions.add_theme_constant_override("separation",8)
-	for item in [play,join,lobby,bag,back]:
+	for item in [practice,play,join,lobby,bag,back]:
 		actions.add_child(item)
-		var key:String=["ticket","radio","user","bag",""][[play,join,lobby,bag,back].find(item)]
+		var key:String=["focus","ticket","radio","user","bag",""][[practice,play,join,lobby,bag,back].find(item)]
 		Deck.button(item,key,Deck.GOLD if item==play else Deck.AQUA,8)
 		item.add_theme_font_size_override("font_size",15)
 		item.custom_minimum_size=Vector2(78,39)
+	practice.text="Free practice"
+	practice.pressed.connect(_practice)
 	play.pressed.connect(_play)
 	join.pressed.connect(_online)
 	lobby.text="Open Lobby"
@@ -110,7 +115,8 @@ func open(kind: String) -> void:
 	world.service_camera.make_current()
 	wallet.select("" if mode=="arena" else mode)
 	_refresh()
-	if not play.disabled:play.grab_focus()
+	if practice.visible:practice.grab_focus()
+	elif not play.disabled:play.grab_focus()
 	elif join.visible and not join.disabled:join.grab_focus()
 	elif lobby.visible:lobby.grab_focus()
 	elif wallet.pending.is_empty():back.grab_focus()
@@ -141,17 +147,76 @@ func _result(result: Dictionary) -> String:
 	for row in rows:lines.append("#%d  %s  %d"%[int(row.place),row.get("name",""),int(row.score)])
 	return "CONFIRMED   /   "+"     ".join(lines)
 
+# Practice uses the same moving targets and throw animations. It never opens
+# a checkout, submits attempts or stores a local round in the wallet.
+func _practice() -> void:
+	if mode not in ["gallery","rings"] or (not training and not practice.visible):return
+	training=true
+	tries.clear()
+	if mode=="rings":ground.begin()
+	else:ground.gallery.restore([])
+	_refresh()
+	play.grab_focus()
+
+func _limit() -> int:return 3 if mode=="rings" else 5
+
+func _train() -> void:
+	if tries.size()>=_limit():
+		if mode=="gallery" and ground.gallery.in_flight:return
+		_practice()
+		return
+	var hit:={"target":-1,"points":0}
+	if mode=="rings":
+		if ground.flying:return
+		ground.start_throw(ground.endpoint)
+		for i in ground.TARGETS.size():
+			if ground.endpoint.distance_squared_to(ground.TARGETS[i])<=.008101:
+				hit.points=ground.AWARDS[i];hit.target=i;break
+		ground.confirm_throw(hit)
+	else:
+		var gallery=ground.gallery
+		if gallery.in_flight:return
+		var aim:Vector2=gallery.ticket_impact().snapped(Vector2(.01,.01))
+		for i in gallery.MARKS.size():
+			if ((aim-gallery.MARKS[i])/Vector2(.25,.30)).length_squared()<=1.00001 and not tries.any(func(item):return item.target==i):
+				hit.points=1;hit.target=i;break
+		gallery.volley(gallery.aim,world.effects_toggle.button_pressed)
+		gallery.settle(tries+[hit],world.effects_toggle.button_pressed)
+	tries.append(hit)
+	_refresh()
+
+func _practice_view() -> void:
+	var points:=0
+	tally.show()
+	for i in 5:
+		var marker:ColorRect=tally.get_child(i)
+		marker.visible=i<_limit()
+		marker.color=Deck.LINE
+		if i<tries.size():
+			points+=tries[i].points
+			marker.color=Deck.AQUA if tries[i].points>0 else Deck.ROSE
+	headline.text="PRACTICE    /    %d %s"%[points,("HIT" if mode=="gallery" else "POINT")+("" if points==1 else "S")]
+	var done:=tries.size()>=_limit()
+	play.text="Again" if done else ("Throw ring" if mode=="rings" else "Shoot")
+	play.disabled=mode=="rings" and ground.flying
+	if done:info.text="Practice complete   ·   No ticket or prizes"
+	else:update_guidance()
+
 func _refresh() -> void:
 	Deck.heading(headline,{"rings":"radar","gallery":"focus"}.get(mode,"cup"),Deck.GOLD,25)
+	practice.visible=false
 	bag.visible=false
 	tally.visible=false
 	join.visible=mode=="arena"
 	lobby.visible=mode=="arena" and cup.available
+	if training:
+		_practice_view()
+		return
 	if play.has_focus():focus_ticket=true
 	if mode in ["gallery","rings","golf_local","golf_online"]:
 		_ticket_view()
 		if focus_ticket and not play.disabled:
-			if not back.has_focus() and not bag.has_focus():play.grab_focus()
+			if not back.has_focus() and not bag.has_focus() and not practice.has_focus():play.grab_focus()
 			focus_ticket=false
 		return
 	headline.text="FESTIVAL CUP    /    POCKET GOLF"
@@ -201,7 +266,7 @@ func _online() -> void:
 	elif _online_ready():open("golf_online")
 
 func _wallet_changed() -> void:
-	if not visible or mode!=wallet.game:return
+	if training or not visible or mode!=wallet.game:return
 	var ticket:Dictionary=wallet.ticket()
 	if mode=="gallery":
 		if wallet.offer.has("won"):ground.gallery.show_collection(wallet.offer.won)
@@ -218,7 +283,7 @@ func _wallet_changed() -> void:
 	_refresh()
 
 func _recorded(kind: String, value: Dictionary) -> void:
-	if not visible or mode!=kind:return
+	if training or not visible or mode!=kind:return
 	var r:Dictionary=value["round"]
 	var shots:Array=r.attempts
 	if kind=="gallery":
@@ -242,15 +307,18 @@ func _local_reserved() -> bool:
 	return FileAccess.file_exists(_reservation_path()) and FileAccess.get_file_as_string(_reservation_path())==wallet.ticket().id
 
 func update_guidance() -> void:
-	if mode not in ["gallery","rings"] or wallet.ticket().is_empty() or wallet.ticket().complete:return
+	if mode not in ["gallery","rings"]:return
+	if training and tries.size()>=_limit():return
+	if not training and (wallet.ticket().is_empty() or wallet.ticket().complete):return
 	var instructions:="Aim with mouse · Click to play" if mode=="gallery" else "Arrow keys · Space to throw"
 	if world.cue.touch:
 		instructions="Tap a moving toy" if mode=="gallery" else "Drag to aim · Tap Throw"
 	elif world.cue.gamepad:
 		var trigger:String=world.cue.trigger(false)
 		instructions="Right stick · "+trigger+" to play" if mode=="gallery" else "Left stick · "+world.cue.button_name(world.cue.physical_face(JOY_BUTTON_A))+" to throw"
-	var limit:=int(wallet.offer.limit)
-	info.text=instructions+"    ·    %d / %d left"%[limit-wallet.ticket().get("attempts",[]).size(),limit]
+	var limit:=_limit() if training else int(wallet.offer.limit)
+	var used:int=tries.size() if training else wallet.ticket().get("attempts",[]).size()
+	info.text=instructions+"    ·    %d / %d left"%[limit-used,limit]
 
 func _ticket_view() -> void:
 	var titles:={"gallery":"TOY GALLERY","rings":"WANAGE","golf_local":"FESTIVAL CUP   /   LOCAL PAIR","golf_online":"FESTIVAL CUP   /   ONLINE"}
@@ -268,6 +336,7 @@ func _ticket_view() -> void:
 	var price:int=int(wallet.offer.get("price",10))
 	var busy:bool=not wallet.pending.is_empty() or (mode=="rings" and ground.flying)
 	var paid:bool=not r.is_empty() and (not r.complete or _local_reserved())
+	practice.visible=mode in ["gallery","rings"] and not paid and not wallet.offer.get("checkout_pending",false)
 	play.disabled=busy
 	if not r.is_empty() and mode in ["gallery","rings"]:
 		var points:=0
@@ -306,6 +375,9 @@ func _ticket_view() -> void:
 
 func _play() -> void:
 	if not visible or play.disabled:return
+	if training:
+		_train()
+		return
 	if mode=="arena":
 		open("golf_local")
 		return
@@ -364,7 +436,7 @@ func _process(delta: float) -> void:
 			var stick:=Vector2(Input.get_joy_axis(pad,JOY_AXIS_RIGHT_X),Input.get_joy_axis(pad,JOY_AXIS_RIGHT_Y))
 			if stick.length()>.14:axis=stick
 			var pressed:=Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT)>.55
-			if pressed and not trigger_held and wallet.playable():_play()
+			if pressed and not trigger_held and ((training and tries.size()<_limit()) or (not training and wallet.playable())):_play()
 			trigger_held=pressed
 		else:trigger_held=false
 		ground.gallery.point(ground.gallery.aim+Vector2(axis.x,-axis.y)*delta*1.85)
@@ -402,8 +474,8 @@ func _process(delta: float) -> void:
 	open("arena")
 
 func _input(event: InputEvent) -> void:
-	if not visible or mode not in ["gallery","rings"] or not wallet.playable():return
-	# During a paid round the directional controls aim; Back always leaves.
+	if not visible or mode not in ["gallery","rings"] or not (training or wallet.playable()):return
+	# During a round the directional controls aim; Back always leaves.
 	# Capture these before Godot moves keyboard focus to a neighbouring button.
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		if event is InputEventJoypadButton and event.pressed:world.visitor.active_pad=event.device
@@ -439,6 +511,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func close() -> void:
+	training=false;tries.clear()
 	if mode=="rings":ground.end()
 	if mode=="gallery":ground.gallery.end()
 	wallet.select("")
