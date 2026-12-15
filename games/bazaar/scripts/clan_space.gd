@@ -21,7 +21,10 @@ var page:="loading"
 var reload_in:=15.
 var pending_change:=""
 var layer:=CanvasLayer.new()
+var backdrop:=TextureRect.new()
 var overlay:=CenterContainer.new()
+const ISLAND=preload("res://assets/transit/arrival-island.jpg")
+const HALL=preload("res://assets/transit/arrival-station.jpg")
 var panel:=PanelContainer.new()
 var stack:=VBoxContainer.new()
 var bar:=HBoxContainer.new()
@@ -37,6 +40,13 @@ var cue=preload("market_cue.gd").new()
 
 func _ready() -> void:
 	add_child(layer)
+	layer.add_child(backdrop)
+	backdrop.texture=ISLAND
+	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	backdrop.self_modulate=Color(.82,.9,.93)
 	layer.add_child(bar);bar.position=Vector2(16,14)
 	button(bar,"Clan",menu,"user")
 	bar.add_child(presence);Deck.button(presence,"radio");presence.pressed.connect(roster);presence.hide()
@@ -89,6 +99,8 @@ func tell(txt:="") -> void:
 
 func card(where:String,title:String,icon:="user") -> void:
 	page=where
+	backdrop.visible=clan.is_empty()
+	if backdrop.visible:backdrop.texture=ISLAND
 	if walker:walker.set_controls(false)
 	bar.hide();overlay.show();tell()
 	for n in stack.get_children():stack.remove_child(n);n.queue_free()
@@ -128,7 +140,16 @@ func disconnected(reason:String) -> void:
 
 func welcome() -> void:
 	card("welcome","Find your people")
-	label_in(stack,"Start with an empty island or orbital hall.\nYou can belong to one clan at a time.")
+	label_in(stack,"Build a home together or join your crew.\nOne clan per account.")
+	var sites:=HBoxContainer.new();stack.add_child(sites)
+	sites.add_theme_constant_override("separation",10)
+	for image in [ISLAND,HALL]:
+		var thumb:=TextureRect.new()
+		thumb.texture=image;thumb.custom_minimum_size=Vector2(186,94)
+		thumb.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		thumb.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		sites.add_child(thumb)
 	button(stack,"Create a clan",found,"plus")
 	button(stack,"Join with an invitation",join_clan,"ticket",Deck.GOLD)
 	exit_button()
@@ -139,8 +160,18 @@ func found() -> void:
 	name_field=LineEdit.new();stack.add_child(name_field)
 	name_field.text="Lanterns "+str(randi_range(100,999))
 	name_field.max_length=32;name_field.custom_minimum_size.y=38
-	button(stack,"Island   ·   sea and palms",submit_create.bind("island"),"island")
-	button(stack,"Observatory   ·   under glass",submit_create.bind("station"),"station",Deck.LILAC)
+	var preview:=TextureRect.new()
+	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	preview.custom_minimum_size.y=140;preview.texture=ISLAND;stack.add_child(preview)
+	for kind in ["island","station"]:
+		var coast:bool=kind=="island"
+		var site:=button(stack,"Island   ·   sea and palms" if coast else "Observatory   ·   under glass",submit_create.bind(kind),kind,Deck.AQUA if coast else Deck.LILAC)
+		var select:=func():
+			preview.texture=ISLAND if coast else HALL
+			backdrop.texture=preview.texture
+		site.focus_entered.connect(select)
+		site.mouse_entered.connect(select)
 	button(stack,"Back",welcome,"back")
 
 func submit_create(kind:String) -> void:
@@ -171,7 +202,7 @@ func submit_join() -> void:
 
 func walk() -> void:
 	if not walker:return
-	page="walk";overlay.hide();bar.show();tell()
+	page="walk";overlay.hide();backdrop.hide();bar.show();tell()
 	walker.set_controls(not locked)
 	get_viewport().gui_release_focus()
 
@@ -261,6 +292,7 @@ func receive(op:String,data:Dictionary) -> void:
 		card("invite","One-use invitation","ticket")
 		label_in(stack,data.invite,39,Deck.GOLD)
 		label_in(stack,"Valid for 15 minutes. A new code replaces this one.")
+		button(stack,"Copy code",copy_invite.bind(data.invite),"ticket")
 		button(stack,"Done",menu,"back");return
 	if op=="save":
 		tell()
@@ -270,6 +302,10 @@ func receive(op:String,data:Dictionary) -> void:
 		if editor:editor.saved()
 		tell("Updated by another builder. Review before placing.")
 	elif page=="menu" and roster_changed:menu()
+
+func copy_invite(code:String) -> void:
+	DisplayServer.clipboard_set(code)
+	tell("Invitation copied")
 
 func open_world() -> void:
 	ground=preload("personal_world.gd").new()
