@@ -33,6 +33,7 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_PASS
 	add_child(camera);camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect=Camera3D.KEEP_WIDTH;camera.current=true
+	camera.set_cull_mask_value(host.ground.CANOPY_LAYER,false)
 	var head:=PanelContainer.new();add_child(head);Deck.panel(head,12,8)
 	head.position=Vector2(14,14)
 	var labels:=VBoxContainer.new();head.add_child(labels)

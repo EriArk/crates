@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
 ## Two local, empty starting grounds. Scenery never grants ownership or purchases.
+const CANOPY_LAYER:=20
 var clan_space:=false
 var kind := "island"
 var destinations: Array[Dictionary] = []
@@ -247,7 +248,8 @@ func station() -> void:
 		var points: Array[Vector3]=[]
 		for i in 129:points.append(Vector3(sin(i*TAU/128)*33.4,y,cos(i*TAU/128)*33.4))
 		tube(trim,points,0.045)
-	finish(ribs,material("7c9da9"));finish(trim,material("9ce5df",true))
+	var framework:=finish(ribs,material("7c9da9"))
+	finish(trim,material("9ce5df",true))
 	# Single transparent shell: no refraction, screen texture, SSR or layered glass.
 	var dome:=surface()
 	for i in 96:
@@ -259,7 +261,13 @@ func station() -> void:
 			var v:=Vector3(sin(b)*34.2*cos(u),0.35+23*sin(u),cos(b)*34.2*cos(u))
 			tri(dome,p,q,v);tri(dome,p,v,r)
 	var glass:=ShaderMaterial.new();glass.shader=load("res://shaders/dome.gdshader")
-	finish(dome,glass).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var canopy:=finish(dome,glass)
+	canopy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The construction camera sits above the dome. Keep its glass and ribs
+	# visible from the walking camera only, including around the outer rim.
+	if clan_space:
+		canopy.layers=1<<(CANOPY_LAYER-1)
+		framework.layers=canopy.layers
 	# Closed low wall uses one collision mesh instead of many overlapping boxes.
 	var wall:=surface()
 	for i in 96:
