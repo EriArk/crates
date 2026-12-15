@@ -33,7 +33,7 @@ func run() -> void:
 			var model=kit.piece(row)
 			var preview=kit.piece(row,true)
 			assert(model.mesh.get_surface_count()==1 and model.mesh==preview.mesh)
-			assert(preview.get_child_count()==0)
+			assert(preview.find_children("*","StaticBody3D",true,false).is_empty())
 			model.free();preview.free()
 	kit.free()
 	print("Clan grounds PASS")

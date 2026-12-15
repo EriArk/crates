@@ -21,8 +21,29 @@ var _forms:Dictionary={}
 var _builder:=SurfaceTool.new()
 var _vertex_count:=0
 var _mat:=ShaderMaterial.new()
+var _panes:=PackedVector3Array()
+var _glass:=ShaderMaterial.new()
+
+func pigment(code:String) -> Color:
+	return Color(code).srgb_to_linear()
+
+func pane(a:Vector3,b:Vector3,c:Vector3,d:Vector3) -> void:
+	_panes.append_array(PackedVector3Array([a,b,c,a,c,d]))
+
+func glass_mesh() -> ArrayMesh:
+	if _panes.is_empty():return null
+	var glass:=SurfaceTool.new()
+	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in _panes:glass.add_vertex(v)
+	glass.generate_normals()
+	glass.index()
+	_panes.clear()
+	var mesh:=glass.commit()
+	mesh.surface_set_material(0,_glass)
+	return mesh
 
 func _ready() -> void:
+	_glass.shader=preload("res://shaders/clan_glazing.gdshader")
 	_mat.shader=preload("res://shaders/clan_alloy.gdshader")
 	_builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -48,7 +69,7 @@ func _part(form:String,at:Vector3,size:Vector3,tint:String,basis:=Basis.IDENTITY
 	var arrays:Array=_forms[form]
 	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
-	_builder.set_color(Color(tint).srgb_to_linear())
+	_builder.set_color(pigment(tint))
 	for i in points.size():
 		_builder.set_normal(basis*(normals[i]/size).normalized())
 		_builder.add_vertex(at+basis*(points[i]*size))
@@ -75,7 +96,7 @@ func shell(p:Vector3,d:Vector3,c:String,b:=Basis.IDENTITY) -> void:
 	var cut:=minf(.24,minf(x,z)*.38)
 	var rim:=minf(cut*.31,minf(.044,d.y*.24))
 	var pts:=[Vector3(-x+cut,0,-z),Vector3(x-cut,0,-z),Vector3(x,0,-z+cut),Vector3(x,0,z-cut),Vector3(x-cut,0,z),Vector3(-x+cut,0,z),Vector3(-x,0,z-cut),Vector3(-x,0,-z+cut)]
-	_builder.set_color(Color(c).srgb_to_linear())
+	_builder.set_color(pigment(c))
 	for i in 8:
 		var a:Vector3=pts[i]
 		var e:Vector3=pts[(i+1)%8]
@@ -131,36 +152,142 @@ func portal(key:String) -> void:
 		boxes.append([Vector3.UP*1.42,Vector3(3.45,2.84,.23)])
 	else:boxes.append([Vector3.UP*2.93,Vector3(3.91,.4,.54)])
 
+# The hall's four doors meet the centre lines of the galleries. Frames
+# belong to each piece so that moving a neighbour never leaves a hole.
 func house(key:String) -> void:
-	var hall:=key=="hall"
-	var x:=2.92 if hall else 2.42
-	var z:=2.40 if hall else 1.4
-	for i:float in SIDES:
-		for j:float in SIDES:
-			post(Vector3(i*x,0,j*z),3.02)
-			box(Vector3(i*(x-.31),2.65,j*z),Vector3(.32,1.02,.45),TRIM,Basis(Vector3.BACK,i*.76))
-			box(Vector3(i*(x-.43),2.57,j*z),Vector3(.054,.92,.46),LIGHT,Basis(Vector3.BACK,i*.76))
-		if hall:
-			box(Vector3(i*x,.49,0),Vector3(.16,.84,2*z),STEEL)
-			shell(Vector3(i*x,.96,0),Vector3(.23,.1,2*z),paint)
-			boxes.append([Vector3(i*x,.48,0),Vector3(.19,.96,2*z)])
-		shell(Vector3(i*x,3.6,0),Vector3(.82,.61,2*z+.55),PEARL)
-		for n in 8:
-			box(Vector3(i*x,3.923,(n-3.5)*.25),Vector3(.48,.036,.12),RUBBER)
-		shell(Vector3(0,3.34,i*(z+.44)),Vector3(x*1.42,.48,.12),paint)
+	if key=="gallery":
+		tunnel()
+		return
+	for side:float in SIDES:
+		for end:float in SIDES:
+			var base:=Vector3(side*3.06,0,end*2.59)
+			post(base,3.06)
+			shell(base+Vector3.UP*.41,Vector3(.67,.82,.62),PEARL)
+			shell(base+Vector3.UP*2.77,Vector3(.78,.83,.69),STEEL)
+			for j in 3:box(base+Vector3(0,2.55+j*.17,end*.351),Vector3(.43,.067,.023),LIGHT)
+	for i in 4:
+		var b:=Basis(Vector3.UP,PI*.5*i)
+		var z:=2.59 if i%2==0 else 3.06
+		var x:=3.06 if i%2==0 else 2.59
+		var c:=b*Vector3(0,0,z)
+		shell(c+Vector3.UP*2.97,Vector3(x*2-.1,.48,.6),PEARL,b)
+		shell(c+Vector3.UP*3.26,Vector3(2*x-.27,.14,.48),paint,b)
+		box(c+b*Vector3(0,2.87,.301),Vector3(2.35,.075,.019),LIGHT,b)
+		box(c+Vector3.UP*2.72,Vector3(2.31,.042,.26),ICE,b)
 		for s:float in SIDES:
-			box(Vector3(s*x*.54,3.34,i*(z+.51)),Vector3(x*.27,.072,.04),LIGHT)
-	shell(Vector3.UP*3.32,Vector3(2*x+.78,.59,2*z+.81),PEARL)
-	shell(Vector3.UP*3.02,Vector3(2*x-.61,.12,2*z-.44),RUBBER)
-	shell(Vector3.UP*3.66,Vector3(2*x-.98,.13,2*z+.14),STEEL)
-	for step in [[3.78,1.72,.16,INK],[3.91,1.56,.18,paint],[4.02,1.36,.09,GLASS]]:
-		drum(Vector3.UP*step[0],z*step[1],step[2],step[3])
-	ring(Vector3.UP*4.07,z*1.28,LIGHT)
-	_part("orb",Vector3.UP*4.04,Vector3(z*1.17,.46,z*1.17),GLASS)
-	ring(Vector3.UP*2.92,z*1.49,ICE)
-	drum(Vector3.UP*2.93,z*.9,.074,paint)
-	ring(Vector3.UP*2.88,z*.74,LIGHT)
-	boxes.append([Vector3(0,3.35,0),Vector3(x*2+.8,.65,z*2+.8)])
+			var w:=x-1.54
+			var p:=c+b*Vector3(s*(x-w*.5),0,0)
+			shell(p+Vector3.UP*.33,Vector3(w,.66,.42),STEEL,b)
+			shell(p+Vector3.UP*.7,Vector3(w,.10,.46),paint,b)
+			boxes.append([p+Vector3.UP*1.34,b.x.abs()*w+b.z.abs()*.43+Vector3.UP*2.68])
+			var l:=p-b.x*w*.5;var r:=p+b.x*w*.5
+			pane(l+Vector3.UP*.71,r+Vector3.UP*.71,r+Vector3.UP*2.79,l+Vector3.UP*2.79)
+			var jamb:=c+b*Vector3(s*1.57,0,0)
+			shell(jamb+Vector3.UP*1.45,Vector3(.205,2.9,.38),RUBBER,b)
+			box(jamb+b*Vector3(0,1.38,.198),Vector3(.046,1.64,.015),LIGHT,b)
+			rod(jamb+Vector3.UP*2.02,jamb+b*Vector3(-s*.73,2.79,0),.27,TRIM)
+			rod(jamb+b*Vector3(0,2.02,.14),jamb+b*Vector3(-s*.73,2.79,.14),.055,LIGHT)
+	var base:=Vector3.UP*3.12
+	for layer in [[.0,5.88,.24,RUBBER],[.18,5.67,.24,TRIM],[.334,5.6,.075,LIGHT],[.42,5.51,.12,paint]]:
+		# Hollow collar so the sky is visible through the glass from the floor.
+		var radius:float=layer[1]*.5-.234
+		for i in 32:
+			var b:=Basis(Vector3.UP,i*TAU/32)
+			box(base+b*Vector3(0,layer[0],radius),Vector3(layer[1]*.1,layer[2],.47),layer[3],b)
+	for s:float in SIDES:
+		for e:float in SIDES:
+			shell(Vector3(2.38*s,3.12,2.02*e),Vector3(1.86,.31,1.61),STEEL)
+			for j in 4:box(Vector3((2.22+.205*j)*s,3.3,2.05*e),Vector3(.115,.085,.94),RUBBER)
+	# Transparent observatory cap with twelve ribs and a suspended astrolabe.
+	var centre:=Vector3.UP*3.52
+	for j in 8:
+		var a:=j*.164;var b:=(j+1)*.164
+		var p:=Vector3(0,1.66*sin(a),2.68*cos(a))
+		var q:=Vector3(0,1.66*sin(b),2.68*cos(b))
+		for i in 36:
+			var u:=Basis(Vector3.UP,TAU*i/36);var v:=Basis(Vector3.UP,TAU*(i+1)/36)
+			pane(centre+u*p,centre+u*q,centre+v*q,centre+v*p)
+			if i%3==0:rod(centre+u*p,centre+u*q,.105,PEARL)
+			if j==3:rod(centre+u*p,centre+v*p,.045,LIGHT)
+	drum(Vector3.UP*5.13,1.51,.25,paint)
+	ring(Vector3.UP*5.25,1.31,ICE)
+	drum(Vector3.UP*5.29,.85,.14,STEEL)
+	for i in 3:
+		var b:=Basis(Vector3.UP,i*TAU/3)
+		rod(Vector3.UP*3.02+b.z*2.12,Vector3.UP*2.62+b.z*1.53,.045,TRIM)
+	for y in [2.58,2.68]:ring(Vector3.UP*y,3.15,ICE if y<2.6 else STEEL)
+	ring(Vector3.UP*2.93,4.36,LIGHT)
+	for i in 4:
+		var b:=Basis(Vector3.UP,i*PI*.5)
+		shell(b*Vector3(0,3.10,2.754 if i%2==0 else 2.882),Vector3(3.79,.16,.89 if i%2 else .59),RUBBER,b)
+	boxes.append([Vector3.UP*3.17,Vector3(6.68,.75,5.75)])
+
+func tunnel() -> void:
+	# Curved skylight over a six-metre spine. Keep a clear lateral crossing.
+	for z:float in SIDES:
+		for x:float in SIDES:
+			var a:=Vector3(x*1.26,0,z*1.75)
+			var b:=Vector3(x*2.84,0,z*1.75)
+			var p:=(a+b)*.5
+			pane(a+Vector3.UP*.6,a+Vector3.UP*2.07,b+Vector3.UP*2.07,b+Vector3.UP*.6)
+			shell(p+Vector3.UP*.32,Vector3(1.64,.64,.33),STEEL)
+			box(p+Vector3.UP*.64,Vector3(1.58,.07,.36),LIGHT)
+			boxes.append([p+Vector3.UP*1.01,Vector3(1.78,2.02,.38)])
+		shell(Vector3(0,2.17,z*1.74),Vector3(5.97,.32,.4),paint)
+		box(Vector3(0,2.12,z*1.949),Vector3(2.06,.055,.014),LIGHT)
+	for i in 12:
+		var a:=float(i)*PI/12;var b:=float(i+1)*PI/12
+		var p:=Vector3(0,2.19+1.11*sin(a),1.75*cos(a))
+		var q:=Vector3(0,2.19+1.11*sin(b),1.75*cos(b))
+		pane(p-Vector3.RIGHT*2.9,q-Vector3.RIGHT*2.9,q+Vector3.RIGHT*2.9,p+Vector3.RIGHT*2.9)
+		for x in [-2.84,-1.26,1.26,2.84]:
+			var offset:Vector3=Vector3.RIGHT*x
+			rod(p+offset,q+offset,.26,PEARL)
+			rod(p+offset+Vector3.DOWN*.117,q+offset+Vector3.DOWN*.117,.048,LIGHT)
+	for x in [-2.84,-1.26,1.26,2.84]:
+		for z:float in SIDES:
+			var p:=Vector3(x,1.11,z*1.75)
+			shell(p,Vector3(.28,2.22,.41),PEARL)
+			box(p+Vector3(0,0,z*.211),Vector3(.13,1.32,.03),RUBBER)
+			box(p+Vector3(0,.09,z*.229),Vector3(.057,.94,.02),LIGHT)
+	shell(Vector3.UP*3.27,Vector3(5.98,.27,.79),RUBBER)
+	box(Vector3.UP*3.418,Vector3(5.44,.04,.15),LIGHT)
+	boxes.append([Vector3.UP*3.09,Vector3(5.94,.42,3.44)])
+
+func production_bay(science:bool) -> void:
+	var glow:=LIGHT if science else AMBER
+	for s:float in SIDES:
+		var p:=Vector3(s*2.21,0,.21)
+		shell(p+Vector3.UP*.42,Vector3(.46,.84,3.44),RUBBER)
+		shell(p+Vector3.UP*.89,Vector3(.5,.13,3.46),paint)
+		shell(p+Vector3.UP*2.91,Vector3(.55,.42,3.48),PEARL)
+		var a:=p+Vector3.FORWARD*1.5;var b:=p+Vector3.BACK*1.48
+		pane(a+Vector3.UP*.9,b+Vector3.UP*.9,b+Vector3.UP*2.91,a+Vector3.UP*2.91)
+		boxes.append([p+Vector3.UP*1.45,Vector3(.51,2.9,3.41)])
+		for z in [-.51,1.54]:
+			var v:=Vector3(s*2.21,0,z)
+			shell(v+Vector3.UP*1.49,Vector3(.46,2.99,.51),STEEL)
+			shell(v+Vector3.UP*1.34,Vector3(.49,1.64,.54),INK)
+			if science:
+				for j in 3:drum(v+Vector3.UP*(.84+j*.47),.546,.32,glow)
+			else:
+				for j in 7:box(v+Vector3.UP*(.83+j*.17),Vector3(.51,.084,.56),COPPER)
+		for h in [1.08,2.59]:rod(a+Vector3.UP*h,b+Vector3.UP*h,.07,TRIM)
+		rod(b+Vector3(s*.13,.96,.13),b+Vector3(s*.13,2.67,.13),.07,glow)
+		rod(Vector3(s*2.08,2.88,1.41),Vector3(s*1.45,3.18,.26),.11,TRIM)
+		shell(Vector3(s*1.1,2.97,1.23),Vector3(2.14,.17,1.16),GLASS)
+		box(Vector3(s*1.1,2.86,1.69),Vector3(1.71,.049,.093),glow)
+	boxes.append([Vector3(0,3.04,0),Vector3(4.79,.32,3.51)])
+
+func market_badge_height() -> float:return 2.971
+
+func market_roof() -> void:
+	shell(Vector3(0,2.66,-.17),Vector3(3.73,.26,2.45),PEARL)
+	shell(Vector3(0,2.84,-.25),Vector3(3.34,.15,1.87),paint)
+	# Service hatches and a product-specific marker visible to the overhead camera.
+	shell(Vector3(0,2.93,-.25),Vector3(2.61,.052,1.37),RUBBER)
+	for s:float in SIDES:
+		for j in 5:box(Vector3(1.015*s,2.96,-.64+.19*j),Vector3(.35,.032,.068),TRIM)
 
 func kiosk(key:String) -> void:
 	var face:=Basis(Vector3.RIGHT,PI*.5)
@@ -172,13 +299,8 @@ func kiosk(key:String) -> void:
 	for side:float in SIDES:
 		post(Vector3(1.51*side,0,-.92),2.57)
 		box(Vector3(side*1.5,2.29,-.39),Vector3(.19,.18,1.28),STEEL,Basis(Vector3.RIGHT,-.50))
-	shell(Vector3(0,2.66,-.17),Vector3(3.73,.26,2.45),PEARL)
-	shell(Vector3(0,2.84,-.25),Vector3(3.34,.15,1.87),paint)
-	# Service hatches and a product-specific marker visible to the overhead camera.
-	shell(Vector3(0,2.93,-.25),Vector3(2.61,.052,1.37),RUBBER)
-	for s:float in SIDES:
-		for j in 5:box(Vector3(1.015*s,2.96,-.64+.19*j),Vector3(.35,.032,.068),TRIM)
-	var marker:=Vector3(0,2.971,-.25)
+	market_roof()
+	var marker:=Vector3(0,market_badge_height(),-.25)
 	match key:
 		"cloth":
 			for i in 3:box(marker+Vector3(0,0,(i-1)*.205),Vector3(.92,.035,.093),ICE,Basis(Vector3.UP,.23))
@@ -348,12 +470,17 @@ func piece(item:Array,ghost:=false) -> MeshInstance3D:
 		craft(key)
 		var mesh:=_builder.commit()
 		mesh.surface_set_material(0,_mat)
-		cache[slot]=[mesh,boxes]
+		cache[slot]=[mesh,boxes,glass_mesh()]
 		_builder.clear();_builder.begin(Mesh.PRIMITIVE_TRIANGLES);_vertex_count=0
 	var model:=MeshInstance3D.new()
 	model.mesh=cache[slot][0]
 	model.position=Vector3(item[1],0,item[2])
 	model.rotation.y=item[3]*PI*.5
+	if cache[slot][2]!=null:
+		var glazing:=MeshInstance3D.new()
+		glazing.mesh=cache[slot][2]
+		glazing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		model.add_child(glazing)
 	if ghost:return model
 	if not cache[slot][1].is_empty():
 		var solid:=StaticBody3D.new()
@@ -364,9 +491,8 @@ func piece(item:Array,ghost:=false) -> MeshInstance3D:
 			shape.shape=box;solid.add_child(shape);shape.position=spec[0]
 	return model
 
-func workplace(science:bool) -> void:
+func lab_shell(science:bool) -> void:
 	var glow:=LIGHT if science else AMBER
-	var face:=Basis(Vector3.RIGHT,PI*.5)
 	for s:float in SIDES:
 		post(Vector3(s*2.12,0,-1.46),3.12)
 		rod(Vector3(s*2.12,1.68,-1.46),Vector3(s*2.12,3.,.38),.13,STEEL)
@@ -393,6 +519,12 @@ func workplace(science:bool) -> void:
 			box(vent+Vector3.UP*.025,Vector3(.045,.026,.79),glow if i==4 else TRIM)
 	shell(Vector3(0,2.94,.64),Vector3(3.92,.33,.19),INK)
 	box(Vector3(0,2.97,.75),Vector3(3.52,.054,.026),glow)
+	production_bay(science)
+
+func workplace(science:bool) -> void:
+	lab_shell(science)
+	var glow:=LIGHT if science else AMBER
+	var face:=Basis(Vector3.RIGHT,PI*.5)
 	shell(Vector3(0,1.65,-1.56),Vector3(4.28,.31,2.3),RUBBER,face)
 	shell(Vector3(0,.46,-1.05),Vector3(4.12,.92,1.31),paint)
 	shell(Vector3(0,.92,-1.04),Vector3(4.24,.12,1.38),PEARL)
@@ -456,6 +588,13 @@ func receiver() -> void:
 	boxes.append([Vector3(0,.72,0),Vector3(2.84,1.44,1.94)])
 	boxes.append([Vector3(0,1.94,-.45),Vector3(1.94,1.2,.34)])
 
+func cabin_roof() -> void:
+	shell(Vector3(0,2.94,-.17),Vector3(5.94,.21,3.64),paint)
+	for s:float in SIDES:
+		var x:=s*1.91
+		shell(Vector3(x,3.085,-.24),Vector3(1.44,.13,2.3),STEEL)
+		for j in 7:box(Vector3(x,3.16,-1.+j*.25),Vector3(1.19,.07,.12),TRIM)
+
 func quarters() -> void:
 	# Two bunks with individual lockers, reading lights and a walk-in centre aisle.
 	var face:=Basis(Vector3.RIGHT,PI*.5)
@@ -464,7 +603,7 @@ func quarters() -> void:
 	for z in [-1.35,1.42]:
 		shell(Vector3(0,2.74,z),Vector3(5.93,.34,.38),PEARL)
 		box(Vector3(0,2.56,z),Vector3(4.69,.048,.21),AMBER)
-	shell(Vector3(0,2.94,-.17),Vector3(5.94,.21,3.64),paint)
+	cabin_roof()
 	for s:float in SIDES:
 		var x:=s*1.91
 		shell(Vector3(s*2.77,1.34,-.11),Vector3(.32,2.68,3.5),STEEL)
@@ -479,8 +618,6 @@ func quarters() -> void:
 		for y in [.7,1.78]:
 			shell(Vector3(s*2.55,y,1.71),Vector3(.51,.08,.94),RUBBER,face)
 			box(Vector3(s*2.55,y+.26,1.77),Vector3(.25,.047,.03),LIGHT)
-		shell(Vector3(x,3.085,-.24),Vector3(1.44,.13,2.3),STEEL)
-		for j in 7:box(Vector3(x,3.16,-1.+j*.25),Vector3(1.19,.07,.12),TRIM)
 		boxes.append([Vector3(s*1.99,.42,-.24),Vector3(1.8,.84,2.89)])
 		boxes.append([Vector3(s*2.75,1.35,0),Vector3(.41,2.7,3.46)])
 		boxes.append([Vector3(s*2.55,1.23,1.37),Vector3(.67,2.46,.73)])
@@ -490,3 +627,19 @@ func quarters() -> void:
 		box(Vector3(x-.15,2.815,1.72),Vector3(.115,.09,.017),ICE)
 	boxes.append([Vector3(0,1.36,-1.71),Vector3(5.84,2.72,.42)])
 	boxes.append([Vector3(0,2.79,-.14),Vector3(5.9,.33,3.56)])
+
+func piece_title(key:String) -> String:
+	return {"hall":"Observatory","gallery":"Glass corridor","gate":"Transit arch"}.get(key,Plan.CATALOG[key][0])
+
+# Only solid parts displace a visitor after a shared-plan edit. The rectangle
+# of a hall includes open floor, and its overhead shell clears standing height.
+func blocks_visitor(item:Array,local_feet:Vector3,radius:float,height:float) -> bool:
+	var shapes:Array=cache[item[0]+str(item[4])][1]
+	for spec in shapes:
+		var half_size:Vector3=spec[1]*.5
+		var rel:Vector3=local_feet-spec[0]
+		if rel.y>=half_size.y-.001 or rel.y+height<=-half_size.y:continue
+		var dx:=maxf(absf(rel.x)-half_size.x,0.)
+		var dz:=maxf(absf(rel.z)-half_size.z,0.)
+		if dx*dx+dz*dz<radius*radius:return true
+	return false

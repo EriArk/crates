@@ -4,7 +4,12 @@ const Plan=preload("ground_plan.gd")
 const Deck=preload("res://addons/traineros/deck_ui.gd")
 var host
 var camera:=Camera3D.new()
-var ghost:MeshInstance3D
+const Layouts=preload("ground_layouts.gd")
+var ghost:Node3D
+var preview:Array=[]
+var layouts:Button
+var template_index:=-1
+var trigger_held:=false
 var cursor:=Vector2i.ZERO
 var kind:=0
 var angle:=0
@@ -47,6 +52,7 @@ func _ready() -> void:
 	meta.offset_right=-14;meta.offset_left=-194;meta.offset_top=14
 	var info:=VBoxContainer.new();meta.add_child(info)
 	count=host.label_in(info,"",15,Deck.GOLD)
+	layouts=tool(info,"",switch_mode,"work",Deck.GOLD)
 	swap=tool(info,"",switch_site,"chart")
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var bottom:=PanelContainer.new();add_child(bottom);Deck.panel(bottom,10,8)
@@ -76,6 +82,7 @@ func finish() -> void:
 func back() -> void:
 	if host.client.action=="save":return
 	if held>=0:cancel_move();redraw()
+	elif template_index>=0:switch_mode()
 	else:host.menu()
 
 func cancel_move() -> void:
@@ -95,10 +102,18 @@ func switch_site() -> void:
 		if slot<0 or host.plan.sites[slot]:break
 	cursor=host.plan.centre(slot);redraw()
 
+func switch_mode() -> void:
+	if host.client.action=="save":return
+	cancel_move()
+	template_index=-1 if template_index>=0 else 0
+	angle=0;redraw()
+
 func cycle(step:int) -> void:
 	if host.client.action=="save":return
 	cancel_move()
-	kind=posmod(kind+step,Plan.CATALOG.size());angle=0;redraw()
+	if template_index>=0:template_index=posmod(template_index+step,Layouts.TITLES.size())
+	else:kind=posmod(kind+step,Plan.CATALOG.size())
+	angle=0;redraw()
 
 func turn() -> void:
 	angle=(angle+1)%4;redraw()
@@ -111,6 +126,7 @@ func grab() -> void:
 	if held>=0:cancel_move();redraw();return
 	held=host.plan.at(Vector2(cursor))
 	if held<0:return
+	template_index=-1
 	var row:Array=host.plan.rows[held]
 	kind=Plan.CATALOG.keys().find(row[0]);angle=row[3];color=row[4]
 	cursor=Vector2i(row[1],row[2])
@@ -120,37 +136,49 @@ func save(rows:Array,op:="edit") -> void:
 	host.save_plan(rows,op,host.plan.sites)
 
 func commit() -> void:
-	if issue!="":return
+	if issue!="" or host.client.action=="save":return
 	var next:Array=host.plan.rows.duplicate()
 	if held>=0:next[held]=item
-	else:next.append(item)
+	else:next.append_array(preview)
 	save(next)
 
 func erase() -> void:
-	if held<0:return
+	if held<0 or host.client.action=="save":return
 	if not host.plan.may_remove(held):host.tell("These berths are occupied. Remove a workplace first.");return
 	var next:Array=host.plan.rows.duplicate();next.remove_at(held);save(next)
 
 func revert() -> void:
-	if host.plan.history.is_empty():return
+	if host.plan.history.is_empty() or host.client.action=="save":return
 	save(host.plan.history.back(),"undo")
 
 func redraw() -> void:
 	if ghost:ghost.queue_free()
 	if host.client.action=="":host.tell()
 	item=[Plan.CATALOG.keys()[kind],cursor.x,cursor.y,angle,color]
-	issue=host.plan.conflict(item,held)
-	ghost=host.kit.piece(item,true);host.kit.add_child(ghost)
-	ghost.transparency=.24 if issue=="" else .56
-	camera.size=zoom
-	var target:=Vector3(cursor.x,host.kit.position.y+1.2,cursor.y)
+	var group:=template_index>=0
+	preview=Layouts.layout(template_index,cursor,angle,color) if group else [item]
+	issue=Layouts.issue(host.plan,preview) if group else host.plan.conflict(item,held)
+	ghost=Node3D.new();host.kit.add_child(ghost)
+	var area:=Plan.rect(preview[0])
+	for row in preview:
+		var model:MeshInstance3D=host.kit.piece(row,true)
+		model.transparency=.24 if issue=="" else .56
+		ghost.add_child(model)
+		area=area.merge(Plan.rect(row))
+	camera.size=maxf(zoom,area.size.y*2.52) if group else zoom
+	var centre:=area.get_center()
+	var target:=Vector3(centre.x,host.kit.position.y+1.2,centre.y)
 	camera.position=target+Vector3(0,25,17)
 	camera.look_at(target)
 	var over:int=host.plan.at(Vector2(cursor))
 	pick.text="Cancel" if held>=0 else "Move"
 	remove.disabled=held<0;pick.disabled=held<0 and over<0
 	place.disabled=issue!="";undo.disabled=host.plan.history.is_empty()
-	nameplate.text=("Moving   ·   " if held>=0 else "")+Plan.CATALOG[item[0]][0]
+	var station:bool=host.clan.terrain=="station"
+	var caption:String=host.kit.piece_title(item[0])
+	if group:caption=Layouts.TITLES[template_index][int(station)]+"   ·   "+str(preview.size())+" pieces"
+	nameplate.text=("Moving   ·   " if held>=0 else "")+caption
+	layouts.text=("Pieces" if group else "Layouts")+"   ·   "+("G" if Input.get_connected_joypads().is_empty() else "LT")
 	swap.visible=host.plan.sites.any(func(v):return v!=0)
 	swap.text=("Tab" if Input.get_connected_joypads().is_empty() else "Start")+"   ·   "+Plan.PORTS[slot]
 	count.text="%d / 128     ·     %d°"%[host.models.size(),angle*90]
@@ -161,16 +189,18 @@ func redraw() -> void:
 
 func _draw() -> void:
 	if not is_instance_valid(ghost):return
-	var zone:=Plan.rect(item)
+	for row in preview:draw_footprint(Plan.rect(row))
+	var centre:=camera.unproject_position(Vector3(cursor.x,host.kit.position.y,cursor.y))
+	draw_circle(centre,6,Deck.BG)
+	draw_circle(centre,4,Color(Plan.TINTS[color]))
+
+func draw_footprint(zone:Rect2) -> void:
 	var footprint:=PackedVector2Array()
 	for p in [zone.position,Vector2(zone.end.x,zone.position.y),zone.end,Vector2(zone.position.x,zone.end.y),zone.position]:
 		footprint.append(camera.unproject_position(Vector3(p.x,host.kit.position.y,p.y)))
 	var ink:=Deck.AQUA if issue=="" else Deck.ROSE
 	draw_colored_polygon(footprint.slice(0,4),Color(ink,.17))
 	draw_polyline(footprint,ink,2.5,true)
-	var centre:=camera.unproject_position(Vector3(cursor.x,host.kit.position.y,cursor.y))
-	draw_circle(centre,6,Deck.BG)
-	draw_circle(centre,4,Color(Plan.TINTS[color]))
 
 func move_to(p:Vector2i) -> void:
 	var radius:=Vector2i.ONE*(24 if slot<0 else 12)
@@ -187,6 +217,13 @@ func _gui_input(event:InputEvent) -> void:
 			zoom=clampf(zoom+(3 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -3),16,70);redraw()
 
 func _process(delta:float) -> void:
+	if host.client.action=="save":return
+	var trigger:=0.
+	for device in Input.get_connected_joypads():
+		trigger=maxf(trigger,Input.get_joy_axis(device,JOY_AXIS_TRIGGER_LEFT))
+	if trigger<.32:trigger_held=false
+	elif trigger>.65 and not trigger_held:
+		trigger_held=true;switch_mode()
 	delay-=delta
 	if delay>0:return
 	for device in Input.get_connected_joypads():
@@ -195,7 +232,9 @@ func _process(delta:float) -> void:
 			move_to(cursor+Vector2i(v.normalized().round()));delay=.14;return
 
 func handle(_event:InputEvent,k:int,b:int) -> bool:
-	if k in [KEY_LEFT,KEY_A] or b==JOY_BUTTON_DPAD_LEFT:move_to(cursor+Vector2i.LEFT)
+	if host.client.action=="save":return true
+	if k==KEY_G:switch_mode()
+	elif k in [KEY_LEFT,KEY_A] or b==JOY_BUTTON_DPAD_LEFT:move_to(cursor+Vector2i.LEFT)
 	elif k in [KEY_RIGHT,KEY_D] or b==JOY_BUTTON_DPAD_RIGHT:move_to(cursor+Vector2i.RIGHT)
 	elif k in [KEY_UP,KEY_W] or b==JOY_BUTTON_DPAD_UP:move_to(cursor+Vector2i.UP)
 	elif k in [KEY_DOWN,KEY_S] or b==JOY_BUTTON_DPAD_DOWN:move_to(cursor+Vector2i.DOWN)

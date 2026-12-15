@@ -35,26 +35,30 @@ func build(world,slot:int,variant:int) -> void:
 	elif style:shoal()
 	if not style and not orbit:return
 	if style:
-		span(31. if orbit else 36.,49. if orbit else 67.,orbit)
+		if orbit:
+			span(31.,49.)
+			glazed_span(31.,49.)
+		else:
+			timber_span(36.,67.)
 		var at:=Vector3(0,3.59,-33.45 if orbit else -38.)
-		shell(at,Vector3(2.27,.54,.23),INK)
-		box(at+Vector3(0,.29,0),Vector3(2.,.038,.21),accent)
+		shell(at,Vector3(2.27,.54,.23),INK if orbit else "643722")
+		box(at+Vector3(0,.29,0),Vector3(2.,.038,.21),accent if orbit else "ffb14900")
 		for side:float in SIDES:
-			rod(at+Vector3(side,0,0),at+Vector3(side*2.34,.35,0),.1,TRIM)
+			rod(at+Vector3(side,0,0),at+Vector3(side*2.34,.35,0),.1,TRIM if orbit else "bc7244")
 		var signpost:=Label3D.new();signpost.text=Plan.PORTS[slot].to_upper()
 		signpost.position=at+Vector3.BACK*.125;signpost.font_size=64;signpost.pixel_size=.005
 		signpost.modulate=Color(GLOW[style].left(6));signpost.outline_size=0;add_child(signpost)
 	batch()
 	if orbit and style:canopy()
 
-func span(start:float,end:float,orbit:bool) -> void:
+func span(start:float,end:float) -> void:
 	var length:=end-start
 	var mid:=Vector3(0,0,-(end+start)*.5)
 	barrier(mid+Vector3.DOWN*.19,Vector3(4.8,.4,length))
 	box(mid+Vector3.DOWN*.3,Vector3(5.1,.55,length),RUBBER)
 	for i in int(length):
 		var p:=Vector3(0,-.03,-start-i-.5)
-		shell(p,Vector3(4.64,.085,.99),STEEL if orbit else "9b7254")
+		shell(p,Vector3(4.64,.085,.99),STEEL)
 		if i%4==1:
 			for side:float in SIDES:
 				box(p+Vector3(side*.18,.048,0),Vector3(.45,.012,.065),accent,Basis(Vector3.UP,-side*.55))
@@ -76,27 +80,73 @@ func span(start:float,end:float,orbit:bool) -> void:
 			shell(top,Vector3(.48,.55,.68),paint)
 			box(top+Vector3.UP*.32,Vector3(.34,.09,.42),accent)
 			rod(top,Vector3(side*2.36,1.,z+signf(z-mid.z)*2.1),.11,TRIM)
-			if not orbit:rod(top,Vector3(side*2.34,-2.1,z),.39,STEEL)
-		if not orbit:
-			for i in 14:
-				var t:=float(i)/14;var u:=float(i+1)/14
-				var a:=Vector3(side*2.34,3.94-sin(t*PI)*2.5,-start-2-t*(length-4))
-				var b:=Vector3(side*2.34,3.94-sin(u*PI)*2.5,-start-2-u*(length-4))
-				rod(a,b,.095,TRIM);rod(a,Vector3(a.x,1,a.z),.045,accent)
-		else:
-			for i in 4:
-				var pylon:=Vector3(side*2.31,3.95,-33.45-4.1*i)
-				rod(pylon,pylon+Vector3.DOWN*4,.22,STEEL)
-				rod(pylon,pylon+Vector3(-side*2.31,.41,0),.26,PEARL)
-				rod(pylon+Vector3.DOWN*.12,pylon+Vector3(-side*2.31,.29,0),.07,accent)
+		for i in 4:
+			var pylon:=Vector3(side*2.31,3.95,-33.45-4.1*i)
+			rod(pylon,pylon+Vector3.DOWN*4,.22,STEEL)
+			rod(pylon,pylon+Vector3(-side*2.31,.41,0),.26,PEARL)
+			rod(pylon+Vector3.DOWN*.12,pylon+Vector3(-side*2.31,.29,0),.07,accent)
+func timber_span(start:float,end:float) -> void:
+	var length:=end-start
+	var centre:=Vector3(0,0,-(start+end)*.5)
+	barrier(centre+Vector3.DOWN*.19,Vector3(4.8,.4,length))
+	for i in int(length)*2:
+		var at:=Vector3(0,-.081,-start-.25-i*.5)
+		box(at,Vector3(4.92,.18,.484),["a6623a","bf7746","c78856","bb7443","bc7644"][i%5])
+		for s:float in SIDES:
+			box(at+Vector3(s*1.89,.095,0),Vector3(.13,.02,.481),paint)
+	for s:float in SIDES:
+		var p:=centre+Vector3(s*2.31,0,0)
+		barrier(p+Vector3.UP*.68,Vector3(.27,1.55,length))
+		box(p+Vector3.DOWN*.24,Vector3(.33,.48,length),"6e3724")
+		for i in 13:
+			var lower:=Vector3(s*2.31,0,-lerpf(start,end,i/12.))
+			drum(lower+Vector3.UP*.26,.226,1.98,"8e4f2b")
+			drum(lower+Vector3.UP*1.01,.258,.22,"fad194")
+			drum(lower+Vector3.UP*1.22,.286,.18,paint)
+			if i%2==1:
+				drum(lower+Vector3.UP*1.42,.226,.32,"ffb14900")
+				drum(lower+Vector3.UP*1.61,.31,.09,"6e3724")
+			if i==12:continue
+			for y:float in [.6,1.08]:
+				var a:=lower+Vector3.UP*y
+				var b:=a+Vector3.FORWARD*(length/12.)
+				var mid:=(a+b)*.5+Vector3.DOWN*.16
+				rod(a,mid,.084,"d49a5d");rod(mid,b,.084,"d49a5d")
+		for z in [-start-2.,-end+2.]:
+			var top:=Vector3(2.32*s,3.98,z)
+			drum(top-Vector3.UP*2.86,.373,6.51,"804022")
+			rod(top+Vector3.DOWN*.32,top+Vector3(0,-3.64,1.64*signf(z-centre.z)),.141,"6f4329")
+			for h in [-.22,-.08,.06,.2]:drum(top+Vector3.UP*h,.438,.105,"f6c588")
+			drum(top+Vector3.UP*.48,.216,.29,paint)
+		for i in 24:
+			var t:=i/24.;var u:=(i+1)/24.
+			var a:=Vector3(s*2.32,4.-sin(t*PI)*2.25,-start-2-t*(length-4))
+			var b:=Vector3(s*2.32,4.-sin(u*PI)*2.25,-start-2-u*(length-4))
+			rod(a,b,.089,"fcce89")
+			if i%2==0:rod(a,Vector3(a.x,1,a.z),.047,"e6ad6c")
+			else:_part("orb",a+Vector3.DOWN*.131,Vector3(.205,.304,.205),"ffb14900")
+
+func glazed_span(start:float,end:float) -> void:
+	for s:float in SIDES:
+		var a:=Vector3(2.31*s,0,-start)
+		var b:=Vector3(2.31*s,0,-end)
+		pane(a,b,b+Vector3.UP*3.95,a+Vector3.UP*3.95)
+		pane(a+Vector3.UP*3.95,b+Vector3.UP*3.95,Vector3(0,4.36,-end),Vector3(0,4.36,-start))
+		barrier((a+b)*.5+Vector3.UP*2.62,Vector3(.19,2.9,end-start))
+	var canopy_mesh:=MeshInstance3D.new()
+	canopy_mesh.mesh=glass_mesh()
+	canopy_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	canopy_mesh.layers=1<<(hub.CANOPY_LAYER-1)
+	add_child(canopy_mesh)
 
 func deck(orbit:bool) -> void:
 	var radius:=16.8 if orbit else 13.2
 	var floor_mesh:=CylinderMesh.new()
 	floor_mesh.radial_segments=72;floor_mesh.top_radius=radius;floor_mesh.bottom_radius=radius
 	floor_mesh.height=.38
-	var mat:=ShaderMaterial.new();mat.shader=preload("res://shaders/clan_deck.gdshader")
-	mat.set_shader_parameter("station",orbit)
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://shaders/clan_deck.gdshader") if orbit else preload("res://shaders/clan_boardwalk.gdshader")
+	if orbit:mat.set_shader_parameter("station",true)
 	var floor_node:=MeshInstance3D.new();floor_node.mesh=floor_mesh;floor_node.material_override=mat
 	var p:=Vector3(0,-.19,-64 if orbit else -80)
 	add_child(floor_node);floor_node.position=p
@@ -106,7 +156,7 @@ func deck(orbit:bool) -> void:
 		var a:=i*TAU/64;var b:=(i+1)*TAU/64
 		var u:=Vector3(sin(a),0,cos(a));var v:=Vector3(sin(b),0,cos(b))
 		var c:=p+Vector3.UP*.19
-		rod(c+u*12.3,c+v*12.3,.06,accent)
+		rod(c+u*12.3,c+v*12.3,.06,accent if orbit else "d8a256")
 		if not orbit or i in [0,1,62,63]:continue
 		var edge:=c+(u+v)*8.15
 		barrier(edge+Vector3.UP*1.05,Vector3(1.7,2.25,.22),(a+b)*.5)

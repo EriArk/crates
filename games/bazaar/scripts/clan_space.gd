@@ -370,7 +370,8 @@ func copy_invite(code:String) -> void:
 
 func open_world() -> void:
 	ground=Node3D.new();add_child(ground)
-	kit=preload("ground_kit.gd").new();ground.add_child(kit)
+	kit=preload("ground_lagoon.gd").new() if clan.terrain=="island" else preload("ground_kit.gd").new()
+	ground.add_child(kit)
 	kit.position.y=1.46 if clan.terrain=="island" else 0.
 	walker=preload("walker.gd").new();ground.add_child(walker)
 	walker.spawn_point=Vector3(0,kit.position.y+.28,plan.spawn.y)
@@ -413,9 +414,9 @@ func render_plan() -> void:
 		var piece=kit.piece(item)
 		kit.add_child(piece);models.append(piece)
 		if item[0] in Plan.JOBS:workers.assign(piece,item,workers.residents.size())
-	var p:Vector3=walker.position
-	for item in plan.rows:
-		if not Plan.surface(item[0]) and Plan.rect(item).grow(.25).has_point(Vector2(p.x,p.z)):
+	for i in models.size():
+		var feet:Vector3=models[i].to_local(walker.global_position)
+		if kit.blocks_visitor(plan.rows[i],feet,walker.motor.radius,walker.motor.standing_height):
 			walker.enter_space(Vector3(0,kit.position.y+.28,plan.spawn.y),0);break
 
 func build(slot:=-1,job:="") -> void:
