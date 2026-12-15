@@ -9,6 +9,7 @@ float noise(vec3 p){
 }
 float fbm(vec3 p){return noise(p)*0.55+noise(p*2.03)*0.28+noise(p*4.11)*0.12+noise(p*8.17)*0.05;}
 void vertex(){local=normalize(VERTEX);}
+uniform vec3 hue = vec3(1.);
 void fragment(){
  vec3 n=normalize(local);float turbulence=fbm(n*9.0);float latitude=n.y*0.85+n.x*0.2;
  float bands=0.5+0.5*sin(latitude*44.0+turbulence*7.0+sin(n.z*9.0)*0.8);
@@ -18,4 +19,5 @@ void fragment(){
  float daylight=smoothstep(-0.17,0.65,dot(n,normalize(vec3(-0.65,0.45,0.7))));
  float rim=pow(1.0-abs(dot(normalize(NORMAL),normalize(VIEW))),4.0);
  ALBEDO=color*(0.045+0.955*daylight)+vec3(0.17,0.43,0.66)*rim*daylight*0.55;
+    ALBEDO *= hue;
 }

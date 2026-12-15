@@ -3,6 +3,7 @@ extends Node3D
 ## Two local, empty starting grounds. Scenery never grants ownership or purchases.
 const CANOPY_LAYER:=20
 var clan_space:=false
+var vista:=0
 var kind := "island"
 var destinations: Array[Dictionary] = []
 var spawn := Vector3(0,1.6,18)
@@ -118,6 +119,9 @@ func coast(a: float) -> float:return 50.0+1.8*sin(a*3)+0.9*cos(a*7)
 func ground_height(p: Vector2) -> float:
 	var r := p.length();var edge := coast(atan2(p.x,p.y))
 	var hill := (0.9+0.9*sin(p.x*0.17)*cos(p.y*0.19))*smoothstep(25,32,r)*(1-smoothstep(35,42,r))
+	if clan_space and r<44:
+		var lane:=smoothstep(3.,8.,minf(absf(p.x),absf(p.y)))
+		return 1.4+(hill-1.18*smoothstep(31,43,r))*maxf(lane,smoothstep(39,44,r))
 	return 1.4+hill-1.18*smoothstep(31,43,r)-2.0*smoothstep(edge-3,edge+1,r)
 func island_point(a: float, t: float) -> Vector3:
 	var p := Vector2(sin(a),cos(a))*(coast(a)+1)*t
@@ -147,11 +151,13 @@ func island() -> void:
 	for i in 18:
 		var a := i*TAU/18+0.12*sin(i*2.5);var r := 34.0+3.1*sin(i*1.6)
 		var p := Vector3(sin(a)*r,0,cos(a)*r);p.y=ground_height(Vector2(p.x,p.z))
+		if clan_space and minf(absf(p.x),absf(p.z))<4:continue
 		palm(trunks,leaves,p,5.2+rng.randf()*2.0,a)
 	finish(trunks,material("97704b"));var leaf_mat:=material("438b70");leaf_mat.cull_mode=BaseMaterial3D.CULL_DISABLED;finish(leaves,leaf_mat)
 	var rock := SphereMesh.new();rock.radial_segments=7;rock.rings=3
 	for i in 16:
 		var a := i*2.39996;var r := 40.0+float(i%3)*1.7;var p:=Vector3(sin(a)*r,0,cos(a)*r);p.y=ground_height(Vector2(p.x,p.z))+0.15
+		if clan_space and minf(absf(p.x),absf(p.z))<5:continue
 		var node := geometry(rock,material("aaa996"),p);node.scale=Vector3(1.6+(i%3)*0.5,0.55+(i%2)*0.4,1.2);node.rotation.y=a
 	shore_rocks()
 	grass()
@@ -162,6 +168,7 @@ func shore_rocks() -> void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=4682
 	for group in [Vector3(37,4.6,64),Vector3(-43,6,-56),Vector3(68,3,-16),Vector3(-79,3.8,29)]:
+		if clan_space and group.x==68:group.z=-34
 		for index in 4:
 			var size_factor:=1.0/(1.0+index*0.60)
 			var at:=Vector3(group.x+index*3.4,-0.9,group.z+sin(index*2.3)*3.1)
@@ -213,6 +220,7 @@ func grass() -> void:
 	var cells: Dictionary={}
 	for i in 6500:
 		var a := rng.randf()*TAU;var r := sqrt(rng.randf_range(26.0*26.0,37.0*37.0));var p:=Vector3(sin(a)*r,0,cos(a)*r)
+		if clan_space and minf(absf(p.x),absf(p.z))<3:continue
 		p.y=ground_height(Vector2(p.x,p.z))-0.04
 		var cell := Vector2i(floori(p.x/12),floori(p.z/12))
 		if not cells.has(cell):cells[cell]=[]
@@ -233,27 +241,34 @@ func station() -> void:
 	var ribs:=surface();var trim:=surface()
 	for i in 12:
 		var a := i*TAU/12;var points: Array[Vector3]=[]
-		for j in 33:
+		for j in range(4 if clan_space and i%3==0 else 0,33):
 			var t := j*PI/2/32;points.append(Vector3(sin(a)*34.2*cos(t),0.35+23*sin(t),cos(a)*34.2*cos(t)))
 		tube(ribs,points,0.18)
 		# Low perimeter rail gives the player and spring arm a physical boundary.
+		if clan_space and i%3==0:continue
 		var foot := Vector3(sin(a)*33.4,0,cos(a)*33.4)
 		var post := CylinderMesh.new();post.top_radius=0.12;post.bottom_radius=0.17;post.height=1.25;post.radial_segments=8
 		geometry(post,material("344b63"),foot+Vector3.UP*0.62)
 	for lat in [0.0,0.35,0.75,1.15]:
+		if clan_space and lat==0.:continue
 		var points: Array[Vector3]=[]
 		for i in 129:points.append(Vector3(sin(i*TAU/128)*34.2*cos(lat),0.35+23*sin(lat),cos(i*TAU/128)*34.2*cos(lat)))
 		tube(ribs,points,0.15)
 	for y in [0.25,1.15]:
 		var points: Array[Vector3]=[]
-		for i in 129:points.append(Vector3(sin(i*TAU/128)*33.4,y,cos(i*TAU/128)*33.4))
-		tube(trim,points,0.045)
+		for i in 129:
+			if clan_space and (i+1)%32<=2:
+				if points.size()>1:tube(trim,points,0.045)
+				points.clear()
+			else:points.append(Vector3(sin(i*TAU/128)*33.4,y,cos(i*TAU/128)*33.4))
+		if points.size()>1:tube(trim,points,0.045)
 	var framework:=finish(ribs,material("7c9da9"))
 	finish(trim,material("9ce5df",true))
 	# Single transparent shell: no refraction, screen texture, SSR or layered glass.
 	var dome:=surface()
 	for i in 96:
 		for j in 24:
+			if clan_space and i%24 in [0,1,22,23] and j<3:continue
 			var a:=i*TAU/96;var b:=(i+1)*TAU/96;var t:=j*PI/2/24;var u:=(j+1)*PI/2/24
 			var p:=Vector3(sin(a)*34.2*cos(t),0.35+23*sin(t),cos(a)*34.2*cos(t))
 			var q:=Vector3(sin(b)*34.2*cos(t),0.35+23*sin(t),cos(b)*34.2*cos(t))
@@ -271,12 +286,19 @@ func station() -> void:
 	# Closed low wall uses one collision mesh instead of many overlapping boxes.
 	var wall:=surface()
 	for i in 96:
+		if clan_space and i%24 in [0,23]:continue
 		var a:=i*TAU/96;var b:=(i+1)*TAU/96;var p:=Vector3(sin(a)*33.8,0,cos(a)*33.8);var q:=Vector3(sin(b)*33.8,0,cos(b)*33.8)
 		tri(wall,p,q+Vector3.UP*2,q);tri(wall,p,p+Vector3.UP*2,q+Vector3.UP*2)
 	var boundary:=finish(wall,material("344b63"),true);boundary.hide()
 	var planet:=SphereMesh.new();planet.radius=83;planet.height=166;planet.radial_segments=64;planet.rings=32
 	var pm:=ShaderMaterial.new();pm.shader=load("res://shaders/planet.gdshader")
-	var giant:=geometry(planet,pm,Vector3(-124,78,-235))
+	var giant:=geometry(planet,pm,[Vector3(-124,78,-235),Vector3(149,64,-161),Vector3(-180,52,140)][vista])
+	if vista:
+		pm.set_shader_parameter("hue",[Vector3.ONE,Vector3(.67,1.4,1.17),Vector3(1.85,.83,.74)][vista])
+		for i in vista:
+			var moon:=geometry(planet,pm,Vector3(-65+i*50,65+i*18,-258))
+			moon.scale=Vector3.ONE*(.25-i*.12)
+			moon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	giant.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	planet_rings(giant)
 	# Station rim and lower mechanical rings remain visible in an exterior overview.
@@ -314,13 +336,18 @@ func _ready() -> void:
 		var atmosphere:=ShaderMaterial.new()
 		atmosphere.shader=preload("res://shaders/coastal_sky.gdshader")
 		atmosphere.set_shader_parameter("coast",preload("res://assets/sky/archipelago.jpg"))
-		atmosphere.set_shader_parameter("bearing",0.23)
+		atmosphere.set_shader_parameter("bearing",0.23+vista*.27)
 		sky.sky_material=atmosphere
 		env.ambient_light_color=Color("c5e2e7");env.ambient_light_energy=0.32;sun.light_color=Color("fff1cf");sun.light_energy=0.55
 		env.fog_enabled=true;env.fog_mode=Environment.FOG_MODE_DEPTH;env.fog_depth_begin=100;env.fog_depth_end=450;env.fog_density=0.25;env.fog_light_color=Color("c7e8e6");env.fog_sky_affect=0
+		if vista:
+			sun.light_color=Color("ffe0b2" if vista==1 else "b9ceff")
+			sun.rotation_degrees=Vector3(-23,52 if vista==1 else -95,0)
+			atmosphere.set_shader_parameter("hue",Vector3(1.3,.8,.59) if vista==1 else Vector3(.54,.64,1.1))
 		island()
 		if not clan_space:build_office()
 	else:
 		var cosmos:=ShaderMaterial.new();cosmos.shader=load("res://shaders/cosmos.gdshader");cosmos.set_shader_parameter("dust",preload("res://assets/sky/star-cloud.jpg"));sky.sky_material=cosmos
+		cosmos.set_shader_parameter("vista",vista)
 		env.ambient_light_color=Color("9cb2dd");env.ambient_light_energy=0.65;sun.light_color=Color("e8dbff");sun.light_energy=0.8
 		station()

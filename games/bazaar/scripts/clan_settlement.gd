@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+const Plan=preload("ground_plan.gd")
+const Deck=preload("res://addons/traineros/deck_ui.gd")
+const ISLES:=["Open water","Palm cay","Copper reef","Violet shoal"]
+const DOMES:=["Open space","Botanical dome","Industrial ring","Star observatory"]
+const COAST:=["Daylight","Honey sunset","Blue hour"]
+const SKIES:=["Halo","Jade moon","Crimson twins"]
+var host
+var slot:=-1
+var readouts:Array=[]
+var projects:Array=[]
+
+func _init(scene):
+	host=scene
+
+func editable() -> bool:return host.role in ["owner","builder"]
+func orbital() -> bool:return host.clan.terrain=="station"
+func row() -> HBoxContainer:
+	var line:=HBoxContainer.new()
+	line.add_theme_constant_override("separation",8)
+	host.stack.add_child(line)
+	return line
+
+func districts() -> void:
+	host.card("districts","Territory","chart")
+	var names:=DOMES if orbital() else ISLES
+	var linked:bool=int(host.clan.projects)&1!=0
+	host.label_in(host.stack,"Transit online   ·   or walk over the bridges" if linked else "Reach each site on foot via its bridge.",15)
+	for i in 4:
+		var style:int=host.plan.sites[i]
+		var line:=row()
+		var b:Button=host.button(line,Plan.PORTS[i]+"    ·    "+names[style],options.bind(i),host.clan.terrain if style else "plus")
+		b.disabled=not editable()
+		if linked and style:host.button(line,"Travel",travel.bind(i),"jump",Deck.GOLD)
+	var views:=SKIES if orbital() else COAST
+	if editable():host.button(host.stack,"Sky    ·    "+views[int(host.clan.vista)],change_view,"camera",Deck.LILAC)
+	host.button(host.stack,"Back",host.menu,"back")
+
+func options(i:int) -> void:
+	slot=i
+	var current:int=host.plan.sites[i]
+	var types:=DOMES if orbital() else ISLES
+	host.card("socket",Plan.PORTS[i]+(" platform" if orbital() else " island"),host.clan.terrain)
+	host.label_in(host.stack,"Changing style keeps your buildings." if current else "Connect a bridge and a 24 m building area.",15)
+	if current:host.button(host.stack,"Build here",host.build.bind(i),"work",Deck.GOLD)
+	for j in range(1,4):
+		var b:Button=host.button(host.stack,types[j]+("   ·   connected" if current==j else ""),connect_site.bind(j),host.clan.terrain)
+		b.disabled=current==j
+	if current:
+		var busy:bool=host.plan.occupied(i)
+		var remove:Button=host.button(host.stack,"Clear buildings before disconnecting" if busy else "Disconnect empty site",connect_site.bind(0),"minus",Deck.ROSE)
+		remove.disabled=busy
+	host.button(host.stack,"Back",districts,"back")
+
+func change_view() -> void:
+	host.card("view","Sky","camera")
+	for i in 3:
+		var b:Button=host.button(host.stack,(SKIES if orbital() else COAST)[i],host.save_plan.bind(host.plan.rows,"view",host.plan.sites,i),"camera",Deck.LILAC)
+		b.disabled=i==host.clan.vista
+	host.button(host.stack,"Back",districts,"back")
+
+func connect_site(style:int) -> void:
+	var sites:Array=host.plan.sites.duplicate()
+	sites[slot]=style
+	host.save_plan(host.plan.rows,"site",sites)
+
+func travel(i:int) -> void:
+	if not (int(host.clan.projects)&1) or not host.plan.sites[i]:return
+	var p:Vector2i=host.plan.centre(i)-Plan.DIRECTIONS[i]*14
+	host.walker.enter_space(Vector3(p.x,host.kit.position.y+.22,p.y),-i*PI*.5)
+	host.walk()
+
+func industry() -> void:
+	host.card("industry","Crew & projects","assigned")
+	readouts=[];projects=[]
+	var count:int=0
+	for n in 2:
+		var key:String=Plan.JOBS[n]
+		var total:=0
+		for entry in host.plan.rows:
+			if entry[0]==key:total+=1
+		count+=total
+		var line:=row()
+		var b:Button=host.button(line,["Workshop","Lab"][n],host.build.bind(host.current_slot(),key),["work","scan"][n],Deck.GOLD if not n else Deck.LILAC)
+		b.disabled=not editable();b.custom_minimum_size.x=155
+		var text:Label=host.label_in(line,"",15,Deck.INK)
+		text.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		text.custom_minimum_size.x=242
+		readouts.append([text,total])
+	var period:int=int(host.clan.industry.per_unit)
+	if int(host.clan.projects)&2:period/=2
+	host.label_in(host.stack,"%d / 12 crew    ·    1 unit per %d min %02d s each"%[count,period/60,period%60],14,Deck.AQUA)
+	host.label_in(host.stack,"Place a workplace to bring in a resident.\nThe crew works offline until storage is full.",15)
+	for info in [["transit","Transit link","Travel directly to a connected site",1,1,"jump"],["automation","Automation","Double production and research speed",4,3,"modules"]]:
+		var b:Button=host.button(host.stack,info[1],fund.bind(info[0]),info[5])
+		host.label_in(host.stack,info[2],14)
+		projects.append([b,info])
+	host.button(host.stack,"Back",host.menu,"back")
+	refresh()
+
+func refresh() -> void:
+	var stock:Dictionary=host.clan.industry
+	var parts:=int(stock.shop)/int(stock.per_unit)
+	var data:=int(stock.lab)/int(stock.per_unit)
+	for i in 2:
+		var earned:=int(stock[Plan.JOBS[i]])
+		var count:int=readouts[i][1]
+		var progress:="Full" if earned>=stock.cap else "%d%%"%[100*(earned%int(stock.per_unit))/int(stock.per_unit)] if count else "—"
+		readouts[i][0].text="%d %s   ·   %d %s   ·   %s"%[count,(["tech","scientist"] if count==1 else ["techs","scientists"])[i],[parts,data][i],("part" if parts==1 else "parts") if not i else "data",progress]
+	for i in projects.size():
+		var b:Button=projects[i][0]
+		var info:Array=projects[i][1]
+		var done:=int(host.clan.projects)&(1<<i)!=0
+		b.text=info[1]+("   ·   Online" if done else "   ·   %d %s   +   %d data"%[info[3],"part" if info[3]==1 else "parts",info[4]])
+		b.disabled=done or not editable() or parts<info[3] or data<info[4]
+
+func fund(key:String) -> void:
+	host.save_plan(host.plan.rows,"project",host.plan.sites,-1,key)

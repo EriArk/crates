@@ -21,6 +21,8 @@ var remove:Button
 var undo:Button
 var place:Button
 var zoom:=26.
+var slot:=-1
+var swap:Button
 
 func tool(parent:Node,text:String,fn:Callable,symbol:="",tone:=Deck.AQUA) -> Button:
 	var b:Button=host.button(parent,text,fn,symbol,tone)
@@ -33,7 +35,7 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_PASS
 	add_child(camera);camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect=Camera3D.KEEP_WIDTH;camera.current=true
-	camera.set_cull_mask_value(host.ground.CANOPY_LAYER,false)
+	camera.set_cull_mask_value(host.scenery.CANOPY_LAYER,false)
 	var head:=PanelContainer.new();add_child(head);Deck.panel(head,12,8)
 	head.position=Vector2(14,14)
 	var labels:=VBoxContainer.new();head.add_child(labels)
@@ -43,7 +45,9 @@ func _ready() -> void:
 	var meta:=PanelContainer.new();add_child(meta);Deck.panel(meta,12,8)
 	meta.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	meta.offset_right=-14;meta.offset_left=-194;meta.offset_top=14
-	count=host.label_in(meta,"",15,Deck.GOLD)
+	var info:=VBoxContainer.new();meta.add_child(info)
+	count=host.label_in(info,"",15,Deck.GOLD)
+	swap=tool(info,"",switch_site,"chart")
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var bottom:=PanelContainer.new();add_child(bottom);Deck.panel(bottom,10,8)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -79,7 +83,17 @@ func cancel_move() -> void:
 	held=-1
 
 func saved() -> void:
-	held=-1;redraw()
+	held=-1
+	if slot>=0 and not host.plan.sites[slot]:
+		slot=-1;cursor=Vector2i.ZERO
+	redraw()
+
+func switch_site() -> void:
+	if host.client.action=="save":return
+	for i in 5:
+		slot=posmod(slot+2,5)-1
+		if slot<0 or host.plan.sites[slot]:break
+	cursor=host.plan.centre(slot);redraw()
 
 func cycle(step:int) -> void:
 	if host.client.action=="save":return
@@ -103,9 +117,7 @@ func grab() -> void:
 	host.models[held].hide();redraw()
 
 func save(rows:Array,op:="edit") -> void:
-	if host.client.action!="":host.tell("Syncing… Try again shortly.");return
-	host.pending_change=op
-	host.ask("save",{"objects":rows,"revision":str(host.clan.revision).trim_suffix(".0")})
+	host.save_plan(rows,op,host.plan.sites)
 
 func commit() -> void:
 	if issue!="":return
@@ -138,6 +150,8 @@ func redraw() -> void:
 	remove.disabled=held<0;pick.disabled=held<0 and over<0
 	place.disabled=issue!="";undo.disabled=host.plan.history.is_empty()
 	nameplate.text=("Moving   ·   " if held>=0 else "")+Plan.CATALOG[item[0]][0]
+	swap.visible=host.plan.sites.any(func(v):return v!=0)
+	swap.text=("Tab" if Input.get_connected_joypads().is_empty() else "Start")+"   ·   "+Plan.PORTS[slot]
 	count.text="%d / 128     ·     %d°"%[host.models.size(),angle*90]
 	note.text=issue if issue!="" else "L1 / R1   Browse    ·    X   Turn    ·    Y   Move    ·    A   Place"
 	if Input.get_connected_joypads().is_empty() and issue=="":note.text="Q / E   Browse    ·    R   Turn    ·    F   Move    ·    Enter   Place"
@@ -158,7 +172,9 @@ func _draw() -> void:
 	draw_circle(centre,4,Color(Plan.TINTS[color]))
 
 func move_to(p:Vector2i) -> void:
-	var next:=p.clamp(Vector2i(-24,-24),Vector2i(24,24))
+	var radius:=Vector2i.ONE*(24 if slot<0 else 12)
+	var origin:Vector2i=host.plan.centre(slot)
+	var next:=p.clamp(origin-radius,origin+radius)
 	if next!=cursor:cursor=next;redraw()
 
 func _gui_input(event:InputEvent) -> void:
@@ -190,6 +206,7 @@ func handle(_event:InputEvent,k:int,b:int) -> bool:
 	elif k==KEY_Z or b==JOY_BUTTON_LEFT_STICK:revert()
 	elif k==KEY_DELETE or b==JOY_BUTTON_BACK:erase()
 	elif k in [KEY_ENTER,KEY_SPACE] or b==JOY_BUTTON_A:commit()
+	elif (k==KEY_TAB or b==JOY_BUTTON_START) and swap.visible:switch_site()
 	elif k==KEY_ESCAPE or b in [JOY_BUTTON_B,JOY_BUTTON_START]:back()
 	else:return false
 	return true

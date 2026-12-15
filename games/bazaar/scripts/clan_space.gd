@@ -6,6 +6,11 @@ const Plan=preload("ground_plan.gd")
 var client=preload("clan_client.gd").new()
 var plan:=Plan.new()
 var ground
+var scenery
+var districts:Node3D
+var workers
+var near_crew:=false
+var settlement=preload("clan_settlement.gd").new(self)
 var walker
 var visit
 var kit
@@ -128,7 +133,7 @@ func reconnect() -> void:
 func drop_world() -> void:
 	if editor:editor.queue_free();editor=null
 	if ground:ground.queue_free()
-	ground=null;walker=null;kit=null;visit=null;bench=null
+	scenery=null;districts=null;workers=null;near_crew=false;ground=null;walker=null;kit=null;visit=null;bench=null
 	models.clear();presence.hide();clan={};plan=Plan.new();crew=[];role="";pending_change=""
 
 func disconnected(reason:String) -> void:
@@ -212,7 +217,12 @@ func menu() -> void:
 	card("menu",clan.name,clan.terrain)
 	label_in(stack,"%s    ·    %d members    ·    %d / %d pieces"%[role.capitalize(),crew.size(),plan.rows.size(),Plan.LIMIT])
 	button(stack,"Explore",walk,"play")
-	if role in ["owner","builder"]:button(stack,"Build",build,"work",Deck.GOLD)
+	if clan.has("sites"):
+		var tools:=settlement.row()
+		if role in ["owner","builder"]:button(tools,"Build",func():build(current_slot()),"work",Deck.GOLD)
+		button(tools,"Territory",settlement.districts,"chart")
+		button(stack,"Crew & projects",settlement.industry,"assigned",Deck.LILAC)
+	elif role in ["owner","builder"]:button(stack,"Build",build,"work",Deck.GOLD)
 	button(stack,"Members",roster,"user")
 	if role=="owner":button(stack,"New invitation",ask.bind("invite"),"ticket")
 	else:button(stack,"Leave clan",confirm_change.bind("leave","",clan.name),"minus",Deck.ROSE)
@@ -248,6 +258,14 @@ func confirm_change(op:String,target:String,title:String) -> void:
 	button(stack,"Cancel",menu,"back")
 	button(stack,"Confirm",ask.bind(op,{"target":target}),"user",Deck.ROSE)
 
+func save_plan(rows:Array,op:String,sites:Array,vista:=-1,project:="") -> void:
+	if client.action!="":tell("Syncing… Try again shortly.");return
+	var args:={"objects":rows,"revision":str(clan.revision).trim_suffix(".0")}
+	if clan.has("sites"):
+		args.merge({"sites":sites,"vista":clan.vista if vista<0 else vista,"project":project})
+	pending_change=op
+	ask("save",args)
+
 func ask(op:String,args:={}) -> void:
 	if client.action!="":tell("Waiting for the previous request…");return
 	if op not in ["create","join","status"]:args.clan=clan.id
@@ -271,20 +289,24 @@ func receive(op:String,data:Dictionary) -> void:
 	var fresh:bool=clan.is_empty() or clan.id!=data.clan.id or player!=data.player_id
 	if fresh:drop_world()
 	var changed:bool=fresh or str(clan.revision)!=str(data.clan.revision)
+	var landscape:bool=fresh or clan.get("vista",0)!=data.clan.get("vista",0)
+	var redraw_sites:bool=landscape or clan.get("sites")!=data.clan.get("sites")
+	var update_kind:=pending_change
 	var permissions:bool=role!=data.role
 	var roster_changed:bool=crew!=data.members
 	if changed:
 		var before:=plan.rows
-		if not plan.restore(data.clan.layout,data.clan.terrain):
+		if not plan.restore(data.clan.layout+data.clan.get("annex",[]),data.clan.terrain,data.clan.get("sites",[0,0,0,0])):
 			disconnected("This layout requires a newer client.");return
 		if op=="save" and pending_change=="undo":plan.history.pop_back()
-		elif op=="save":
+		elif op=="save" and update_kind=="edit":
 			plan.history.append(before)
 			if plan.history.size()>24:plan.history.pop_front()
 		else:plan.history.clear()
 	pending_change=""
 	player=data.player_id;clan=data.clan;role=data.role;crew=data.members
 	if fresh:open_world()
+	if redraw_sites:render_sites(landscape)
 	if changed:render_plan()
 	if fresh or permissions:
 		menu();return
@@ -297,10 +319,17 @@ func receive(op:String,data:Dictionary) -> void:
 	if op=="save":
 		tell()
 		if editor:editor.saved()
+		elif page=="industry":settlement.industry()
+		elif page in ["view","socket","districts"]:settlement.districts()
+		elif page=="menu":menu()
 	elif op!="status" or (roster_changed and page in ["invite","manage","confirm","roster"]):roster()
 	elif changed:
 		if editor:editor.saved()
+		elif page=="industry":settlement.industry()
+		elif page in ["view","socket","districts"]:settlement.districts()
+		elif page=="menu":menu()
 		tell("Updated by another builder. Review before placing.")
+	elif page=="industry":settlement.refresh()
 	elif page=="menu" and roster_changed:menu()
 
 func copy_invite(code:String) -> void:
@@ -308,38 +337,68 @@ func copy_invite(code:String) -> void:
 	tell("Invitation copied")
 
 func open_world() -> void:
-	ground=preload("personal_world.gd").new()
-	ground.kind=clan.terrain;ground.clan_space=true;add_child(ground)
+	ground=Node3D.new();add_child(ground)
 	kit=preload("ground_kit.gd").new();ground.add_child(kit)
 	kit.position.y=1.46 if clan.terrain=="island" else 0.
 	walker=preload("walker.gd").new();ground.add_child(walker)
+	walker.spawn_point=Vector3(0,kit.position.y+.28,plan.spawn.y)
 	respawn()
 	visit=preload("island_visit.gd").new()
 	visit.clan_key="clan."+clan.id;visit.visitor=walker;visit.mode_button=presence
 	ground.add_child(visit);presence.show();visit.use_endpoint(client.endpoint_override)
 
+func render_sites(landscape:bool) -> void:
+	if landscape:
+		if scenery:scenery.free()
+		scenery=preload("personal_world.gd").new()
+		scenery.kind=clan.terrain;scenery.clan_space=true;scenery.vista=int(clan.get("vista",0))
+		ground.add_child(scenery)
+	if districts:districts.free()
+	districts=Node3D.new();kit.add_child(districts)
+	var position2:=Vector2(walker.position.x,walker.position.z)
+	for i in 4:
+		var d=preload("clan_district.gd").new()
+		districts.add_child(d);d.build(scenery,i,plan.sites[i])
+		if not plan.sites[i] and position2.dot(Vector2(Plan.DIRECTIONS[i]))>(33 if plan.reach==64 else 39):
+			# If a remote builder disconnected this route, land back on solid ground.
+			if position2.distance_to(Vector2(plan.centre(i)))<23 or absf(position2.cross(Vector2(Plan.DIRECTIONS[i])))<3:
+				walker.enter_space(walker.spawn_point,0)
+
+func current_slot() -> int:
+	var pos:=Vector2(walker.position.x,walker.position.z)
+	for i in 4:
+		if plan.sites[i] and pos.distance_to(Vector2(plan.centre(i)))<23:return i
+	return -1
+
 func render_plan() -> void:
+	if workers:workers.queue_free()
+	workers=preload("clan_workers.gd").new();kit.add_child(workers)
+	workers.observer=walker
 	if walker.seated:walker.stand()
 	for model in models:model.queue_free()
 	models.clear()
 	for item in plan.rows:
 		var piece=kit.piece(item)
 		kit.add_child(piece);models.append(piece)
+		if item[0] in Plan.JOBS:workers.assign(piece,item,workers.residents.size())
 	var p:Vector3=walker.position
 	for item in plan.rows:
 		if not Plan.surface(item[0]) and Plan.rect(item).grow(.25).has_point(Vector2(p.x,p.z)):
 			walker.enter_space(Vector3(0,kit.position.y+.28,plan.spawn.y),0);break
 
-func build() -> void:
+func build(slot:=-1,job:="") -> void:
+	if slot>=0 and not plan.sites[slot]:return
 	if editor or role not in ["owner","builder"]:return
-	walker.stand()
+	walker.stand();walker.set_controls(false)
 	page="build";overlay.hide();bar.hide();tell()
 	editor=preload("clan_builder.gd").new()
-	editor.host=self
+	editor.host=self;editor.slot=slot;editor.cursor=plan.centre(slot)
+	if job!="":editor.kind=Plan.CATALOG.keys().find(job)
 	layer.add_child(editor)
 
 func sit() -> void:
 	if walker.seated:walker.stand()
+	elif near_crew:settlement.industry()
 	elif is_instance_valid(bench):walker.sit(bench.global_position+Vector3.UP*.51,bench.rotation.y)
 
 func _process(delta:float) -> void:
@@ -353,8 +412,12 @@ func _process(delta:float) -> void:
 	for i in models.size():
 		if plan.rows[i][0]=="bench" and models[i].global_position.distance_to(walker.position)<2.3:
 			bench=models[i];break
-	sit_button.visible=walker.seated or bench!=null
-	sit_button.text="Stand" if walker.seated else "Sit"
+	near_crew=false
+	for actor in workers.residents:
+		if actor.node.global_position.distance_to(walker.position)<2.9:
+			near_crew=true;break
+	sit_button.visible=walker.seated or bench!=null or near_crew
+	sit_button.text="Stand" if walker.seated else ("Crew & projects" if near_crew else "Sit")
 
 func _input(event:InputEvent) -> void:
 	if locked or not event.is_pressed():return
@@ -369,6 +432,7 @@ func _input(event:InputEvent) -> void:
 	elif page!="walk" and (key==KEY_ESCAPE or pad==JOY_BUTTON_B):
 		match page:
 			"menu":walk()
+			"socket","view":settlement.districts()
 			"create","join":welcome()
 			"welcome","retry","loading":depart()
 			_:menu()

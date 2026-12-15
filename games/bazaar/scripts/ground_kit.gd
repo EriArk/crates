@@ -317,6 +317,7 @@ func floor_piece(key:String) -> void:
 
 func craft(key:String) -> void:
 	match key:
+		"shop","lab":workplace(key=="lab")
 		"hall","gallery":house(key)
 		"wall","gate":portal(key)
 		"cloth","food","games":kiosk(key)
@@ -360,3 +361,66 @@ func piece(item:Array,ghost:=false) -> MeshInstance3D:
 			var box:=BoxShape3D.new();box.size=spec[1]
 			shape.shape=box;solid.add_child(shape);shape.position=spec[0]
 	return model
+
+func workplace(science:bool) -> void:
+	var glow:=LIGHT if science else AMBER
+	var face:=Basis(Vector3.RIGHT,PI*.5)
+	for s:float in SIDES:
+		post(Vector3(s*2.12,0,-1.46),3.12)
+		rod(Vector3(s*2.12,1.68,-1.46),Vector3(s*2.12,3.,.38),.13,STEEL)
+		shell(Vector3(s*2.12,2.98,-.58),Vector3(.38,.34,2.62),paint)
+	shell(Vector3(0,3.08,-.61),Vector3(4.86,.28,2.6),PEARL)
+	# The roof also serves as a sign in the overhead editor.
+	shell(Vector3(0,3.24,-.61),Vector3(4.26,.10,2.08),paint)
+	drum(Vector3(0,3.31,-.61),1.87,.08,INK)
+	var mark:=Vector3(0,3.37,-.61)
+	if science:
+		for angle in [0.,1.047,2.094]:
+			_part("ring",mark,Vector3(1.54,.66,.65),glow,Basis(Vector3.UP,angle))
+		drum(mark,.24,.07,ICE)
+	else:
+		drum(mark,1.14,.05,glow)
+		for i in 8:
+			var b:=Basis(Vector3.UP,i*TAU/8)
+			box(mark+b*Vector3(0,0,.63),Vector3(.23,.04,.21),glow,b)
+		drum(mark+Vector3.UP*.03,.58,.05,INK)
+	for side:float in SIDES:
+		for i in 5:
+			var vent:=Vector3(side*(1.15+.17*i),3.31,-.59)
+			box(vent,Vector3(.105,.04,1.13),RUBBER)
+			box(vent+Vector3.UP*.025,Vector3(.045,.026,.79),glow if i==4 else TRIM)
+	shell(Vector3(0,2.94,.64),Vector3(3.92,.33,.19),INK)
+	box(Vector3(0,2.97,.75),Vector3(3.52,.054,.026),glow)
+	shell(Vector3(0,1.65,-1.56),Vector3(4.28,.31,2.3),RUBBER,face)
+	shell(Vector3(0,.46,-1.05),Vector3(4.12,.92,1.31),paint)
+	shell(Vector3(0,.92,-1.04),Vector3(4.24,.12,1.38),PEARL)
+	boxes.append([Vector3(0,1.39,-1.54),Vector3(4.26,2.78,.4)])
+	boxes.append([Vector3(0,.48,-.98),Vector3(4.28,.96,1.32)])
+	for i in 3:
+		shell(Vector3(1.04,1.79+i*.28,-1.36),Vector3(1.21,.12,.21),STEEL,face)
+		for j in 7:
+			box(Vector3(.54+.16*j,1.79+i*.28,-1.28),Vector3(.11,.09,.03),glow if j<6-i*2 else INK)
+		shell(Vector3(-1.36+i*1.36,.53,-.36),Vector3(1.28,.15,.62),STEEL,face)
+		box(Vector3(-1.36+i*1.36,.65,-.27),Vector3(.31,.08,.045),glow)
+	var p:=Vector3(-.93,1.,-.93)
+	drum(p,1.18,.16,INK)
+	drum(p+Vector3.UP*.09,.89,.05,glow)
+	if science:
+		p.y=1.77
+		_part("orb",p,Vector3.ONE*.52,glow)
+		for a in 3:ring(p,1.11+a*.17,ICE if a==0 else paint,Basis(Vector3.BACK,a*.82)*face)
+		for j in 5:
+			var v:=Vector3(.34+j*.31,1.,-.65)
+			drum(v,.28,.11,INK)
+			drum(v+Vector3.UP*.24,.16,.39,glow if j%2 else "89c8a6")
+			drum(v+Vector3.UP*.43,.21,.10,TRIM)
+	else:
+		for s:float in SIDES:rod(p+Vector3(.7*s,0,0),p+Vector3(.7*s,1.35,0),.12,TRIM)
+		box(p+Vector3.UP*1.31,Vector3(1.58,.16,.25),paint)
+		drum(p+Vector3.UP*1.12,.28,.41,STEEL)
+		drum(p+Vector3.UP*.83,.06,.25,glow)
+		for i in 4:drum(p+Vector3.UP*(.16+.12*i),.82-i*.08,.10,COPPER)
+		for i in 3:
+			var v:=Vector3(.42+i*.54,1.25,-.85)
+			shell(v,Vector3(.49,.59,.5),STEEL)
+			box(v+Vector3.BACK*.26,Vector3(.33,.08,.02),AMBER)
