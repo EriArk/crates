@@ -54,16 +54,24 @@ func _snapshot() -> Dictionary:
 		var p:Vector3=actor.node.position
 		walkers.append([snappedf(p.x,.01),snappedf(p.z,.01),snappedf(actor.node.rotation.y,.01),
 			actor.next,snappedf(actor.wait,.01),int(actor.clip=="Walk")])
-	return {"walkers":walkers}
+	# Preserve the seven established routes on the wire for older clients.
+	var result:={"walkers":walkers}
+	if not routes.is_empty() and routes.back().get("waterfront",false):
+		result.pier=walkers.pop_back()
+	return result
 
 func _restore(snapshot:Dictionary) -> bool:
 	var rows:Variant=snapshot.get("walkers")
-	if not rows is Array or rows.size()!=routes.size():return false
+	if not rows is Array:return false
+	if not routes.is_empty() and routes.back().get("waterfront",false):
+		if rows.size()!=routes.size()-1:return false
+		if snapshot.has("pier"):rows=rows+[snapshot.pier]
+	elif rows.size()!=routes.size():return false
 	# Validate every route before changing a single actor. The path, ground level
 	# and speed all come from the installed square, never from the host.
-	for i in routes.size():
+	for i in rows.size():
 		var row:Variant=rows[i]
-		if not Session.numbers(row,6,100):return false
+		if not Session.numbers(row,6,115 if routes[i].get("waterfront",false) else 100):return false
 		var route:Array=routes[i].route
 		var index:=int(row[3])
 		if row[3]!=index or index<0 or index>=route.size() or row[4]<0 or row[4]>4:return false
@@ -71,7 +79,7 @@ func _restore(snapshot:Dictionary) -> bool:
 		var b:Vector3=route[index]
 		var point:=Vector2(row[0],row[1])
 		if point.distance_to(Geometry2D.get_closest_point_to_segment(point,Vector2(a.x,a.z),Vector2(b.x,b.z)))>.18:return false
-	for i in routes.size():
+	for i in rows.size():
 		var row:Array=rows[i]
 		var actor:=routes[i]
 		actor.next=int(row[3]);actor.wait=row[4]

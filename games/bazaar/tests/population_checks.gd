@@ -10,7 +10,7 @@ func run() -> void:
 	var pop=scene.population
 	pop.set_physics_process(false);scene.visitor.set_physics_process(false)
 	await physics_frame;await physics_frame
-	check(pop.residents.size()==20 and pop.birds.size()==6,"Fixed population budget")
+	check(pop.residents.size()==21 and pop.birds.size()==6,"Fixed population budget")
 	var merchants := 0;var walkers := 0;var route_samples := 0;var humans := 0
 	var space=scene.get_world_3d().direct_space_state
 	var shape := SphereShape3D.new();shape.radius=0.34
@@ -39,8 +39,17 @@ func run() -> void:
 				var point: Vector3=pop.ground(a.lerp(b,float(i)/steps))
 				query.transform=Transform3D(Basis.IDENTITY,point+Vector3(0,0.65,0));route_samples+=1
 				check(space.intersect_shape(query,1).is_empty(),"Route clear of static obstacles: "+str(point))
-	check(humans==13,"Human majority: thirteen humans and seven animal folk")
-	check(merchants==13 and walkers==7,"Merchant / pedestrian roles")
+	check(humans==14,"Human majority: fourteen humans and seven animal folk")
+	check(merchants==13 and walkers==8,"Merchant / pedestrian roles")
+	var visit=scene.island_visit
+	var snap:Dictionary=visit._snapshot()
+	check(snap.walkers.size()==7 and snap.has("pier"),"Legacy walker IDs and separate pier route")
+	snap.pier=[2.1,108.,0.,3,0.,0]
+	check(visit._restore(snap),"Accept pier snapshot beyond old radius")
+	snap.pier[0]=11.
+	check(not visit._restore(snap),"Reject off-pier route")
+	snap.erase("pier")
+	check(visit._restore(snap),"Older host still restores the original seven routes")
 	var walker: Dictionary=pop.residents[9]
 	walker.wait=0;scene.visitor.position=walker.node.position+Vector3(0.5,0,0)
 	var before: Vector3=walker.node.position

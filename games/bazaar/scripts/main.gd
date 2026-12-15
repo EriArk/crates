@@ -50,6 +50,7 @@ var speech_time := 0.0
 var service_camera := Camera3D.new()
 var posing := false
 var hud_parts: Array = []
+var on_wheel:=false
 var nearest: Dictionary = {}
 var modal := false
 var smoke_mode := false
@@ -97,8 +98,13 @@ func _ready() -> void:
 	if personal:visitor.camera.far=1000;visitor.spawn_point=square.spawn;visitor.fall_height=-2.3;visitor.world_radius=54.0 if world_kind=="island" else 36.0
 	if not personal and "--arrival=festival" in OS.get_cmdline_user_args():
 		visitor.enter_space(square.festival.ARENA+Vector3(0,.15,.8),0)
+	elif not personal and "--arrival=skyport" in OS.get_cmdline_user_args():
+		visitor.enter_space(Vector3(0,.25,73),PI)
+	elif not personal and "--arrival=wheel" in OS.get_cmdline_user_args():
+		visitor.enter_space(square.port.to_global(square.port.BOARD)+Vector3.UP*.12,PI)
 	else:visitor.enter_space(visitor.spawn_point,0)
 	if not personal:
+		square.port.arrived.connect(end_ride)
 		population=load("res://scripts/population.gd").new();add_child(population);population.setup(square,visitor)
 	audio.population = population
 	audio.visitor = visitor
@@ -192,7 +198,7 @@ func _ready() -> void:
 	sound.toggled.connect(func(enabled: bool):if not personal:square.life.set_sound(enabled,modal));mixer.add_child(sound);sound.visible=not personal
 	resume=button("Continue exploring",hide_menu);menu.add_child(resume)
 	reconnect=button("Use my OctoFox OS character",func():visitor.reconnect();hide_menu());menu.add_child(reconnect)
-	quit_button=button("Leave Bazaar",leave_bazaar);menu.add_child(quit_button)
+	quit_button=button("Return to ship" if not personal and "--from-ship" in OS.get_cmdline_user_args() else "Leave Bazaar",leave_bazaar);menu.add_child(quit_button)
 	Deck.button(resume,"play");Deck.button(reconnect,"user",Deck.LILAC);Deck.button(quit_button,"exit",Deck.ROSE)
 	for item in [resume,reconnect,quit_button]:item.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	for toggle in [music_toggle,effects_toggle,sound]:
@@ -436,8 +442,29 @@ func start_conversation() -> void:
 	service_camera.make_current()
 	dialogue.begin(person, Lines.pages(person,visit), tone)
 
+func _physics_process(_delta:float) -> void:
+	if on_wheel:visitor.seat_top=square.port.seat()
+
+func end_ride() -> void:
+	if not on_wheel:return
+	on_wheel=false;square.port.leave()
+	visitor.enter_space(visitor.position,PI)
+	cue.clear_world();touch_actions.visible=cue.touch and not modal
+
 func inspect_spot() -> void:
 	if modal or nearest.is_empty():return
+	if on_wheel:
+		end_ride()
+		return
+	if nearest.has("departure"):
+		leave_bazaar()
+		return
+	if nearest.has("ride"):
+		square.port.board();on_wheel=true
+		visitor.sit(square.port.seat(),PI)
+		visitor.yaw=0;visitor.pitch=-.31
+		cue.clear_world();touch_pad.reset();touch_actions.hide();speech.hide()
+		return
 	if visitor.seated:
 		visitor.stand();cue.clear_world();touch_actions.visible=cue.touch
 		return
@@ -514,7 +541,7 @@ func _process(_delta: float) -> void:
 	if visitor.seated:
 		hint.hide()
 		var top:Vector3=visitor.seat_top
-		cue.present("stand","Get up",visitor.camera,top+Vector3.UP*1.23,top+Vector3.UP*.78,
+		cue.present("stand","Leave ride" if on_wheel else "Get up",visitor.camera,top+Vector3.UP*1.23,top+Vector3.UP*.78,
 			cue.action_symbol())
 		return
 	nearest={};var distance := 2.1

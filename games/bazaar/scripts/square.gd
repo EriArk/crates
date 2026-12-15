@@ -26,6 +26,7 @@ var dressing = preload("res://scripts/dressing.gd").new()
 const MARKET := Vector3(0,0,0)
 const TOWN := Vector3(46,0,-20)
 const GARDEN := Vector3(-39,0,-25)
+var port:=preload("res://scripts/skyport.gd").new()
 const HARBOR := Vector3(0,0,59)
 
 func material(color: String) -> StandardMaterial3D:
@@ -128,6 +129,7 @@ func text3d(text: String, at: Vector3, pixel := 0.013, parent: Node3D = self, ya
 var paved_areas: Array[Rect2] = []
 
 func foot_surface(at: Vector3) -> String:
+	if at.z>=66 and absf(at.x)<15:return "stone"
 	var point := Vector2(at.x, at.z)
 	for area in paved_areas:
 		if area.has_point(point):return "stone"
@@ -315,6 +317,13 @@ func town_square() -> void:
 		model("lantern",TOWN+Vector3(x,0,-6),Vector3.ONE*2)
 	spot("Town shops","Stall Office: rentals and sellers. THREAD: avatar clothing. Walk through the signed doors to meet the clerks.",TOWN+Vector3(-5,0,7))
 
+func ferry_sign(title:String,at:Vector3,to:Vector3,yaw:float) -> void:
+	spot(title,"",at)
+	var stop:Dictionary=destinations.back()
+	stop.arrival=to;stop.yaw=yaw
+	text3d(title,at+Vector3(0,.98,-.06),.004,self,PI)
+	lantern(at+Vector3.UP*1.52,"ffc85c")
+
 func gardens_and_harbor() -> void:
 	path(GARDEN,Vector3(20,0,20))
 	for side in [-1,1]:
@@ -327,7 +336,20 @@ func gardens_and_harbor() -> void:
 		flowerbed(HARBOR+Vector3(side*8,0,-5),Vector2(5,1.8))
 		model("cart",HARBOR+Vector3(side*7,0,0),Vector3.ONE*2)
 		model("lantern",HARBOR+Vector3(side*10,0,4),Vector3.ONE*2)
-	spot("Harbor terrace","Arrival and travel will live here. This island is local for now; no multiplayer destination is opened.",HARBOR+Vector3(0,0,3))
+	for side in [-1,1]:
+		for z in [71.,77.]:
+			dressing.table(Vector3(side*10.4,.105,z))
+		flowerbed(Vector3(side*10.4,.105,74),Vector2(4.6,1.2))
+		seat(Vector3(side*4.75,.105,101),-side*PI/2,true)
+		dressing.crate(Vector3(side*4.75,.105,96))
+		model("lantern",Vector3(side*4.85,.105,112),Vector3.ONE*2)
+		flowerbed(Vector3(side*3.55,.105,112),Vector2(2.6,1.3))
+	ferry_sign("Sky wheel",Vector3(-2.3,0,13),Vector3(0,.25,73),PI)
+	ferry_sign("Market stalls",Vector3(2.3,.105,72),Vector3(0,.2,12),0.)
+	if "--from-ship" in OS.get_cmdline_user_args():
+		spot("Return to ship","",Vector3(-2.3,.105,72))
+		destinations.back().departure=true
+		text3d("Return to ship",Vector3(-2.3,1.085,71.94),.004,self,PI)
 	# Clear paths reserve a fourth district without pretending it has services.
 	path(Vector3(-36,0,35),Vector3(22,0,18))
 	spot("Workshop court","Space reserved for future crafting and community functions. Nothing is purchased or produced in this build.",Vector3(-36,0,36))
@@ -339,6 +361,7 @@ func district(at: Vector3) -> String:
 	if at.distance_to(festival.ARENA)<8:return "Festival Arena"
 	if at.distance_to(TOWN)<24:return "Town Square"
 	if at.distance_to(GARDEN)<20:return "Garden Court"
+	if at.z>66:return "Skywheel Pier"
 	if at.z>48:return "Harbor Terrace"
 	if at.x < -23 and at.z>23:return "Workshop Court"
 	if absf(at.x)<22 and absf(at.z)<27:return "Festival Park"
@@ -375,10 +398,17 @@ func _ready() -> void:
 	add_child(festival);festival.build(self)
 	for i in 44:
 		var a := TAU*i/44.0;var r := 67.0+5*sin(i*2.3)
+		if cos(a)>.92:continue
 		tree(Vector3(sin(a)*r,0,cos(a)*r),2.5+(i%3)*0.5)
 	for at in [Vector3(-23,0,-14),Vector3(24,0,15),Vector3(-22,0,20),Vector3(21,0,-21),Vector3(-22,0,-38)]:tree(at,3.4)
 
 	batch_static_props()
+	add_child(port)
+	port.position=Vector3(0,.1,74)
+	port.build(false,1)
+	var boarding:=port.position+port.BOARD
+	destinations.append({"title":"Ride sky wheel","position":boarding,"ride":true,"attention":boarding+Vector3.UP})
+	text3d("SKY WHEEL",boarding+Vector3(0,.115,.505),.005,self,PI)
 
 func batch_static_props() -> void:
 	# Batch painted props by shape and cell. Their original palette travels
@@ -419,7 +449,7 @@ func batch_static_props() -> void:
 		var node := MultiMeshInstance3D.new();add_child(node)
 		if group.cell.x>=100:node.position=Vector3(210+(group.cell.x-100)*20,0,0)
 		else:node.position=Vector3(group.cell.x*32,0,group.cell.y*32)
-		node.cast_shadow=group.shadow;node.material_override=group.material;node.visibility_range_end=110
+		node.cast_shadow=group.shadow;node.material_override=group.material;node.visibility_range_end=137 if group.cell.x<100 else 110
 		if group.mesh==lantern_halo:
 			node.visibility_range_end=38
 			node.extra_cull_margin=.85

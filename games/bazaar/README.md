@@ -1,5 +1,16 @@
 # Bazaar — Festival market
 
+Follow **Sky wheel** near the south end of the market to the pier. Use the
+platform to board, look around with the usual camera controls, and leave
+at any time. After one lap you step back onto the pier. **Market stalls**
+takes you back to the square. The pier and pause menu also offer **Return
+to ship** on visits from Egregore. The wheel ride is local. Other visitors
+see your character at the boarding point.
+
+The same waterfront geometry in `scripts/skyport.gd` is staged by Egregore
+alongside the exported Crates pack. The original seven walker routes retain
+their network IDs. The extra pier walker uses an optional snapshot field.
+
 Outdoors the compass follows the camera. Landmark icons point to the market,
 the harbour, the garden and the arena. Indoors only the headings remain.
 The pause control stays in the upper right.

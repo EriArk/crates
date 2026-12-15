@@ -108,7 +108,7 @@ func pedestrian(speaker: String, species: String, route: Array[Vector3], start: 
 	residents.append(actor)
 
 func ground(at: Vector3) -> Vector3:
-	at.y=world.landscape.surface_height(at)+0.045
+	at.y=.15 if at.z>=66 and absf(at.x)<15 else world.landscape.surface_height(at)+0.045
 	return at
 
 func setup(owner_world: Node3D, visitor: Node3D) -> void:
@@ -131,6 +131,10 @@ func setup(owner_world: Node3D, visitor: Node3D) -> void:
 	merchant("Birb",ground(world.stall_layout(7).seller),-PI/2,"Sora","Sora is looking after the northern festival stalls.",world.stall_layout(7).approach)
 	var garden: Array[Vector3]=[Vector3(-41,0,-29),Vector3(-37,0,-29),Vector3(-37,0,-21),Vector3(-41,0,-21)]
 	pedestrian("Ripple","Frog",garden,2,0.60)
+	var pier:Array[Vector3]=[Vector3(3.6,0,75),Vector3(3.6,0,98),Vector3(2.1,0,108),Vector3(2.1,0,76)]
+	# Kept last so original route IDs stay stable when joining an older host.
+	pedestrian("Marin","OldClassy_Male",pier,1,.71)
+	residents.back().waterfront=true
 	for i in 6:
 		var center: Vector3=[Vector3(-10,0,0),Vector3(11,0,12),Vector3(0,0,-9),Vector3(-39,0,-25),Vector3(0,0,56),Vector3(46,0,-20)][i]
 		var bird := figure("Pigeon",center,0.21+(i%2)*0.025)
