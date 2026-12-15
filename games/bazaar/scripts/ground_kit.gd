@@ -437,8 +437,17 @@ func floor_piece(key:String) -> void:
 		ring(Vector3.UP*.086,1.38,ICE if key=="deck" else PEARL)
 		box(Vector3.UP*.078,Vector3(.6,.012,.6),paint if key=="deck" else RUBBER,Basis(Vector3.UP,PI*.25))
 
+var _sections:Array=[]
+
+func split_layer(layer:int) -> void:
+	var mesh:=_builder.commit()
+	mesh.surface_set_material(0,_mat)
+	_sections.append([layer,mesh,glass_mesh()])
+	_builder.clear();_builder.begin(Mesh.PRIMITIVE_TRIANGLES);_vertex_count=0
+
 func craft(key:String) -> void:
 	match key:
+		"loft":preload("ground_loft.gd").new().build(self)
 		"shop","lab":workplace(key=="lab")
 		"receiver":receiver()
 		"quarters":quarters()
@@ -470,15 +479,25 @@ func piece(item:Array,ghost:=false) -> MeshInstance3D:
 		craft(key)
 		var mesh:=_builder.commit()
 		mesh.surface_set_material(0,_mat)
-		cache[slot]=[mesh,boxes,glass_mesh()]
+		cache[slot]=[mesh,boxes,glass_mesh(),_sections]
+		_sections=[]
 		_builder.clear();_builder.begin(Mesh.PRIMITIVE_TRIANGLES);_vertex_count=0
 	var model:=MeshInstance3D.new()
 	model.mesh=cache[slot][0]
-	model.position=Vector3(item[1],0,item[2])
+	model.position=Vector3(item[1],Plan.ROOM_HEIGHT if Plan.layer(item)==2 else 0.,item[2])
+	if key=="hall":model.layers=1<<18
+	elif Plan.layer(item):model.layers=1<<(15+Plan.layer(item))
+	for pair in cache[slot][3]:
+		var part:=MeshInstance3D.new()
+		part.layers=1<<(pair[0]-1);part.mesh=pair[1];model.add_child(part)
+		if pair[2]!=null:
+			var panel:=MeshInstance3D.new()
+			panel.mesh=pair[2];panel.layers=part.layers;panel.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			part.add_child(panel)
 	model.rotation.y=item[3]*PI*.5
 	if cache[slot][2]!=null:
 		var glazing:=MeshInstance3D.new()
-		glazing.mesh=cache[slot][2]
+		glazing.mesh=cache[slot][2];glazing.layers=model.layers
 		glazing.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		model.add_child(glazing)
 	if ghost:return model
@@ -489,6 +508,7 @@ func piece(item:Array,ghost:=false) -> MeshInstance3D:
 			var shape:=CollisionShape3D.new()
 			var box:=BoxShape3D.new();box.size=spec[1]
 			shape.shape=box;solid.add_child(shape);shape.position=spec[0]
+			if spec.size()>2:shape.basis=spec[2]
 	return model
 
 func lab_shell(science:bool) -> void:
@@ -629,7 +649,7 @@ func quarters() -> void:
 	boxes.append([Vector3(0,2.79,-.14),Vector3(5.9,.33,3.56)])
 
 func piece_title(key:String) -> String:
-	return {"hall":"Observatory","gallery":"Glass corridor","gate":"Transit arch"}.get(key,Plan.CATALOG[key][0])
+	return {"loft":"Orbital duplex","hall":"Observatory","gallery":"Glass corridor","gate":"Transit arch"}.get(key,Plan.CATALOG[key][0])
 
 # Only solid parts displace a visitor after a shared-plan edit. The rectangle
 # of a hall includes open floor, and its overhead shell clears standing height.
@@ -638,6 +658,7 @@ func blocks_visitor(item:Array,local_feet:Vector3,radius:float,height:float) -> 
 	for spec in shapes:
 		var half_size:Vector3=spec[1]*.5
 		var rel:Vector3=local_feet-spec[0]
+		if spec.size()>2:continue # sloped walk surface
 		if rel.y>=half_size.y-.001 or rel.y+height<=-half_size.y:continue
 		var dx:=maxf(absf(rel.x)-half_size.x,0.)
 		var dz:=maxf(absf(rel.z)-half_size.z,0.)

@@ -13,6 +13,14 @@ func run() -> void:
 		root.add_child(kit)
 		var plan:=Plan.new()
 		assert(plan.restore([],terrain,[1,2,3,1]))
+		var high:=Plan.new()
+		var rooms=JSON.parse_string('[["loft",0,0,0,0],["table",0,0,0,1,0],["bench",0,-2,0,1,1]]')
+		assert(high.restore(rooms,terrain))
+		assert(high.contents(0)==[1,2] and not high.may_remove(0))
+		assert(high.conflict(["table",0,0,0,1,0])!="")
+		assert(high.conflict(["table",0,0,0,1,1])=="")
+		assert(high.relocated(0,["loft",3,4,1,0])[2]==["bench",1,4,1,1,1])
+		assert(not Plan.new().restore([rooms[1]],terrain))
 		for n in Layouts.TITLES.size():
 			for slot in range(-1,4):
 				for turn in 4:
@@ -30,7 +38,7 @@ func run() -> void:
 			assert(preview.mesh==model.mesh and model.mesh.get_surface_count()==1)
 			assert(preview.find_children("*","StaticBody3D",true,false).is_empty())
 			var glass:=model.find_children("*","MeshInstance3D",true,false)
-			assert(glass.size()==int(terrain=="station" and key in ["hall","gallery","shop","lab"]))
+			if key!="loft":assert(glass.size()==int(terrain=="station" and key in ["hall","gallery","shop","lab"]))
 			if key=="hall":assert(not kit.blocks_visitor(row,Vector3.ZERO,.27,1.8))
 			if key=="receiver":assert(kit.blocks_visitor(row,Vector3.ZERO,.27,1.8))
 			model.free();preview.free()

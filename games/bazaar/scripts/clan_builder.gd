@@ -10,6 +10,23 @@ var preview:Array=[]
 var layouts:Button
 var template_index:=-1
 var trigger_held:=false
+var deck_held:=false
+var level:=0
+var storey:Button
+var transported:Dictionary={}
+
+func keys() -> Array:
+	if level:return Plan.FITTINGS
+	var available:=Plan.CATALOG.keys()
+	if not host.clan.has("interiors"):available.erase("loft")
+	return available
+
+func change_floor() -> void:
+	if host.client.action!="" or not host.clan.has("interiors"):return
+	cancel_move()
+	template_index=-1
+	level=(level+1)%3;angle=0;kind=0
+	redraw()
 var cursor:=Vector2i.ZERO
 var kind:=0
 var angle:=0
@@ -53,6 +70,8 @@ func _ready() -> void:
 	var info:=VBoxContainer.new();meta.add_child(info)
 	count=host.label_in(info,"",15,Deck.GOLD)
 	layouts=tool(info,"",switch_mode,"work",Deck.GOLD)
+	storey=tool(info,"",change_floor,"work")
+	storey.visible=host.clan.has("interiors")
 	swap=tool(info,"",switch_site,"chart")
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var bottom:=PanelContainer.new();add_child(bottom);Deck.panel(bottom,10,8)
@@ -72,7 +91,7 @@ func _ready() -> void:
 	redraw()
 
 func finish() -> void:
-	if held>=0 and held<host.models.size():host.models[held].show()
+	cancel_move()
 	if ghost:ghost.queue_free()
 	host.editor=null
 	host.walker.camera.current=true
@@ -86,7 +105,9 @@ func back() -> void:
 	else:host.menu()
 
 func cancel_move() -> void:
-	if held>=0:host.models[held].show()
+	if held>=0 and held<host.models.size():
+		host.models[held].show()
+		for i in host.plan.contents(held):host.models[i].show()
 	held=-1
 
 func saved() -> void:
@@ -105,6 +126,7 @@ func switch_site() -> void:
 func switch_mode() -> void:
 	if host.client.action=="save":return
 	cancel_move()
+	if level:level=0;kind=0
 	template_index=-1 if template_index>=0 else 0
 	angle=0;redraw()
 
@@ -112,7 +134,7 @@ func cycle(step:int) -> void:
 	if host.client.action=="save":return
 	cancel_move()
 	if template_index>=0:template_index=posmod(template_index+step,Layouts.TITLES.size())
-	else:kind=posmod(kind+step,Plan.CATALOG.size())
+	else:kind=posmod(kind+step,keys().size())
 	angle=0;redraw()
 
 func turn() -> void:
@@ -124,12 +146,13 @@ func dye() -> void:
 func grab() -> void:
 	if host.client.action=="save":return
 	if held>=0:cancel_move();redraw();return
-	held=host.plan.at(Vector2(cursor))
+	held=host.plan.at(Vector2(cursor),level)
 	if held<0:return
 	template_index=-1
 	var row:Array=host.plan.rows[held]
-	kind=Plan.CATALOG.keys().find(row[0]);angle=row[3];color=row[4]
+	kind=keys().find(row[0]);angle=row[3];color=row[4]
 	cursor=Vector2i(row[1],row[2])
+	for i in host.plan.contents(held):host.models[i].hide()
 	host.models[held].hide();redraw()
 
 func save(rows:Array,op:="edit") -> void:
@@ -138,12 +161,15 @@ func save(rows:Array,op:="edit") -> void:
 func commit() -> void:
 	if issue!="" or host.client.action=="save":return
 	var next:Array=host.plan.rows.duplicate()
-	if held>=0:next[held]=item
+	if held>=0:
+		next[held]=item
+		for i in transported:next[i]=transported[i]
 	else:next.append_array(preview)
 	save(next)
 
 func erase() -> void:
 	if held<0 or host.client.action=="save":return
+	if not host.plan.contents(held).is_empty():host.tell("Move the furniture out first.");return
 	if not host.plan.may_remove(held):host.tell("These berths are occupied. Remove a workplace first.");return
 	var next:Array=host.plan.rows.duplicate();next.remove_at(held);save(next)
 
@@ -154,23 +180,31 @@ func revert() -> void:
 func redraw() -> void:
 	if ghost:ghost.queue_free()
 	if host.client.action=="":host.tell()
-	item=[Plan.CATALOG.keys()[kind],cursor.x,cursor.y,angle,color]
+	item=[keys()[kind],cursor.x,cursor.y,angle,color]
+	if level:item.append(level-1)
+	storey.text=["Outside","Ground floor","Upper floor"][level]+"  ·  "+("H" if Input.get_connected_joypads().is_empty() else "RT")
+	camera.set_cull_mask_value(19,level==0)
+	camera.set_cull_mask_value(18,level!=1)
+	camera.set_cull_mask_value(17,level!=2)
 	var group:=template_index>=0
 	preview=Layouts.layout(template_index,cursor,angle,color) if group else [item]
 	issue=Layouts.issue(host.plan,preview) if group else host.plan.conflict(item,held)
+	transported=host.plan.relocated(held,item)
+	preview.append_array(transported.values())
 	ghost=Node3D.new();host.kit.add_child(ghost)
 	var area:=Plan.rect(preview[0])
 	for row in preview:
 		var model:MeshInstance3D=host.kit.piece(row,true)
 		model.transparency=.24 if issue=="" else .56
+		model.layers=1
 		ghost.add_child(model)
 		area=area.merge(Plan.rect(row))
 	camera.size=maxf(zoom,area.size.y*2.52) if group else zoom
 	var centre:=area.get_center()
-	var target:=Vector3(centre.x,host.kit.position.y+1.2,centre.y)
+	var target:=Vector3(centre.x,host.kit.position.y+(Plan.ROOM_HEIGHT if level==2 else 0.)+1.2,centre.y)
 	camera.position=target+Vector3(0,25,17)
 	camera.look_at(target)
-	var over:int=host.plan.at(Vector2(cursor))
+	var over:int=host.plan.at(Vector2(cursor),level)
 	pick.text="Cancel" if held>=0 else "Move"
 	remove.disabled=held<0;pick.disabled=held<0 and over<0
 	place.disabled=issue!="";undo.disabled=host.plan.history.is_empty()
@@ -187,17 +221,20 @@ func redraw() -> void:
 	note.modulate=Deck.ROSE if issue!="" else Color.WHITE
 	queue_redraw()
 
+func floor_height() -> float:
+	return Plan.ROOM_HEIGHT if level==2 else 0.
+
 func _draw() -> void:
 	if not is_instance_valid(ghost):return
 	for row in preview:draw_footprint(Plan.rect(row))
-	var centre:=camera.unproject_position(Vector3(cursor.x,host.kit.position.y,cursor.y))
+	var centre:=camera.unproject_position(Vector3(cursor.x,host.kit.position.y+floor_height(),cursor.y))
 	draw_circle(centre,6,Deck.BG)
 	draw_circle(centre,4,Color(Plan.TINTS[color]))
 
 func draw_footprint(zone:Rect2) -> void:
 	var footprint:=PackedVector2Array()
 	for p in [zone.position,Vector2(zone.end.x,zone.position.y),zone.end,Vector2(zone.position.x,zone.end.y),zone.position]:
-		footprint.append(camera.unproject_position(Vector3(p.x,host.kit.position.y,p.y)))
+		footprint.append(camera.unproject_position(Vector3(p.x,host.kit.position.y+floor_height(),p.y)))
 	var ink:=Deck.AQUA if issue=="" else Deck.ROSE
 	draw_colored_polygon(footprint.slice(0,4),Color(ink,.17))
 	draw_polyline(footprint,ink,2.5,true)
@@ -211,7 +248,7 @@ func move_to(p:Vector2i) -> void:
 func _gui_input(event:InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			var hit=Plane(Vector3.UP,host.kit.position.y).intersects_ray(camera.project_ray_origin(event.position),camera.project_ray_normal(event.position))
+			var hit=Plane(Vector3.UP,host.kit.position.y+floor_height()).intersects_ray(camera.project_ray_origin(event.position),camera.project_ray_normal(event.position))
 			if hit!=null:move_to(Vector2i(roundi(hit.x),roundi(hit.z)))
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom=clampf(zoom+(3 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -3),16,70);redraw()
@@ -219,8 +256,13 @@ func _gui_input(event:InputEvent) -> void:
 func _process(delta:float) -> void:
 	if host.client.action=="save":return
 	var trigger:=0.
+	var right:=0.
 	for device in Input.get_connected_joypads():
+		right=maxf(right,Input.get_joy_axis(device,JOY_AXIS_TRIGGER_RIGHT))
 		trigger=maxf(trigger,Input.get_joy_axis(device,JOY_AXIS_TRIGGER_LEFT))
+	if right<.32:deck_held=false
+	elif right>.65 and not deck_held:
+		deck_held=true;change_floor()
 	if trigger<.32:trigger_held=false
 	elif trigger>.65 and not trigger_held:
 		trigger_held=true;switch_mode()
@@ -233,7 +275,8 @@ func _process(delta:float) -> void:
 
 func handle(_event:InputEvent,k:int,b:int) -> bool:
 	if host.client.action=="save":return true
-	if k==KEY_G:switch_mode()
+	if k==KEY_H:change_floor()
+	elif k==KEY_G:switch_mode()
 	elif k in [KEY_LEFT,KEY_A] or b==JOY_BUTTON_DPAD_LEFT:move_to(cursor+Vector2i.LEFT)
 	elif k in [KEY_RIGHT,KEY_D] or b==JOY_BUTTON_DPAD_RIGHT:move_to(cursor+Vector2i.RIGHT)
 	elif k in [KEY_UP,KEY_W] or b==JOY_BUTTON_DPAD_UP:move_to(cursor+Vector2i.UP)

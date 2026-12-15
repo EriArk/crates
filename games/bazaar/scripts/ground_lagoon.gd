@@ -14,6 +14,10 @@ const RED:="f46b48"
 const BARK:={INK:"402831",RUBBER:"61382a",STEEL:"a65e34",TRIM:"dc9a55",
 	PEARL:"ecc18b",LIGHT:"ffb05400",ICE:"ffe19800",GLASS:"145555",COPPER:"efa947"}
 
+func _ready() -> void:
+	super._ready()
+	_mat.set_shader_parameter("coastal",true)
+
 func pigment(code:String) -> Color:
 	return Color(BARK.get(code,code)).srgb_to_linear()
 
@@ -242,7 +246,14 @@ func plant(key:String) -> void:
 			_part("orb",top,Vector3(1.04,.83,1.13),LEAF if j%2 else BAMBOO)
 			for n in 7:
 				var sprig:=top+Vector3(.47*sin(n),.32*sin(n*4.),.47*cos(n))
-				_part("orb",sprig,Vector3(.235,.204,.26),RED if n%3 else "ffc56f")
+				for a in 3:
+					frond(sprig,n+2.094*a,1.12,.3,.163,LEAF if a else "82bc54")
+				if n%2==0:
+					for a in 5:
+						var axis:=a*TAU/5.
+						var petal:=Vector3(.076*cos(axis),.081,.076*sin(axis))
+						_part("orb",sprig+petal,Vector3(.118,.095,.123),RED if j%2 else "fff3be")
+					drum(sprig+Vector3.UP*.146,.088,.051,GOLD)
 	else:
 		var top:=Vector3.ZERO
 		for i in 11:
@@ -295,7 +306,50 @@ func floor_piece(key:String) -> void:
 			for i in 4:box(Vector3(s*(.29+.56*i),.079,0),Vector3(.38,.02,.38),IVORY if i%2 else GOLD,Basis(Vector3.UP,PI*.25))
 
 func piece_title(key:String) -> String:
-	return {"hall":"Palm pavilion","gallery":"Sailcloth walk","gate":"Garden arch","wall":"Cane screen",
+	return {"loft":"Balcony lodge","hall":"Palm pavilion","gallery":"Sailcloth walk","gate":"Garden arch","wall":"Cane screen",
 		"food":"Tea stall","cloth":"Textile stall","games":"Toy stall","lamp":"Twin lantern",
 		"tree":"Coconut palm","pine":"Hibiscus","deck":"Timber deck","path":"Boardwalk",
 		"quarters":"Guest bungalow","bed":"Herb bed"}.get(key,Plan.CATALOG[key][0])
+
+func furniture(wide:bool) -> void:
+	var top:=.76 if wide else .43
+	var width:=3.43 if wide else 2.74
+	var depth:=1.33 if wide else .66
+	for x:float in SIDES:
+		for z:float in SIDES:
+			var p:=Vector3(x*(width*.5-.24),0,z*(depth*.5-.12))
+			rod(p,p+Vector3.UP*top,.14,BEAM)
+			drum(p+Vector3.UP*.083,.158,.088,GOLD)
+		box(Vector3(x*(width*.5-.24),top*.49,0),Vector3(.084,.122,depth-.12),TEAK)
+	box(Vector3.UP*(top-.15),Vector3(width-.24,.19,depth-.18),BEAM)
+	for n in (7 if wide else 4):
+		var step:=depth/(7. if wide else 4.)
+		shell(Vector3(0,top,-.5*depth+step*(n+.5)),Vector3(width,.13,step-.008),CANE if n%2 else "b87440")
+	if wide:
+		box(Vector3.UP*(top+.075),Vector3(1.02,.024,depth+.025),paint)
+		for s:float in SIDES:
+			box(Vector3(s*.37,top+.09,0),Vector3(.044,.014,depth),CORD)
+			for n in 7:rod(Vector3(n*.132-.4,top+.06,s*depth*.5),Vector3(n*.132-.4,top-.06,s*(depth*.5+.03)),.018,CORD)
+			for e:float in SIDES:
+				var p:=Vector3(s*1.,top+.08,e*.34)
+				drum(p,.5,.026,TEAK)
+				drum(p+Vector3.UP*.032,.397,.042,IVORY)
+				ring(p+Vector3.UP*.058,.34,paint)
+				drum(p+Vector3(.34,.08,0),.148,.16,paint)
+				drum(p+Vector3(.34,.163,0),.126,.014,"562d21")
+		var tea:=Vector3.UP*1.028
+		_part("orb",tea,Vector3(.42,.31,.38),paint)
+		drum(tea+Vector3.UP*.163,.236,.059,IVORY)
+		drum(tea+Vector3.UP*.216,.067,.055,TEAK)
+		rod(tea+Vector3(.12,0,0),tea+Vector3(.32,.142,0),.09,paint)
+		ring(tea-Vector3.RIGHT*.218,.227,GOLD,Basis(Vector3.RIGHT,PI*.5))
+	else:
+		for i in 12:
+			var x:=(i-5.5)*.218
+			box(Vector3(x,.758,-.293),Vector3(.16,.54,.07),TEAK if i%2 else CANE)
+		rod(Vector3(-1.35,1.,-.285),Vector3(1.35,1.,-.285),.095,BEAM)
+		for x in [-.634,.634]:
+			shell(Vector3(x,.523,.057),Vector3(1.21,.092,.536),paint)
+			_part("orb",Vector3(x,.768,-.158),Vector3(1.16,.46,.244),paint)
+			for s:float in SIDES:box(Vector3(x+s*.399,.767,-.075),Vector3(.032,.278,.048),CORD)
+	boxes.append([Vector3.UP*top*.5,Vector3(width,top,depth)])

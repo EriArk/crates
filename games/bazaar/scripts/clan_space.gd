@@ -18,6 +18,18 @@ var visit
 var kit
 var editor
 var models:Array=[]
+var lifts:Array=[]
+var active_lift
+var riding:=false
+
+func end_ride() -> void:
+	if not riding:return
+	riding=false
+	if walker:
+		walker.set_physics_process(true)
+		walker.set_controls(not locked and page=="walk")
+	active_lift=null
+
 var clan:Dictionary={}
 var role:=""
 var crew:Array=[]
@@ -135,6 +147,7 @@ func reconnect() -> void:
 	client.start()
 
 func drop_world() -> void:
+	end_ride();lifts.clear();active_lift=null
 	if editor:editor.queue_free();editor=null
 	if ground:ground.queue_free()
 	storage.personal={};near_receiver=false;scenery=null;districts=null;workers=null;near_crew=false;ground=null;walker=null;kit=null;visit=null;bench=null
@@ -268,6 +281,7 @@ func save_plan(rows:Array,op:String,sites:Array,vista:=-1,project:="") -> void:
 	if client.action!="":tell("Syncing… Try again shortly.");return
 	var args:={"objects":rows,"revision":str(clan.revision).trim_suffix(".0")}
 	if clan.has("facilities"):args.facilities=true
+	if clan.has("interiors"):args.interiors=true
 	if clan.has("sites"):
 		args.merge({"sites":sites,"vista":int(clan.vista) if vista<0 else vista,"project":project})
 	pending_change=op
@@ -311,7 +325,7 @@ func receive(op:String,data:Dictionary) -> void:
 	var roster_changed:bool=crew!=data.members
 	if changed:
 		var before:=plan.rows
-		if not plan.restore(data.clan.layout+data.clan.get("annex",[])+data.clan.get("facilities",[]),data.clan.terrain,data.clan.get("sites",[0,0,0,0])):
+		if not plan.restore(data.clan.layout+data.clan.get("annex",[])+data.clan.get("facilities",[])+data.clan.get("interiors",[]),data.clan.terrain,data.clan.get("sites",[0,0,0,0])):
 			disconnected("This layout requires a newer client.");return
 		if op=="save" and pending_change=="undo":plan.history.pop_back()
 		elif op=="save" and update_kind=="edit":
@@ -404,6 +418,10 @@ func current_slot() -> int:
 	return -1
 
 func render_plan() -> void:
+	if riding:
+		end_ride()
+		walker.enter_space(walker.spawn_point,0)
+	lifts.clear();active_lift=null
 	if workers:workers.queue_free()
 	workers=preload("clan_workers.gd").new();kit.add_child(workers)
 	workers.observer=walker
@@ -413,6 +431,10 @@ func render_plan() -> void:
 	for item in plan.rows:
 		var piece=kit.piece(item)
 		kit.add_child(piece);models.append(piece)
+		if item[0]=="loft":
+			var lift:=preload("clan_lift.gd").new()
+			lift.mount(piece,clan.terrain=="island")
+			lifts.append(lift)
 		if item[0] in Plan.JOBS:workers.assign(piece,item,workers.residents.size())
 	for i in models.size():
 		var feet:Vector3=models[i].to_local(walker.global_position)
@@ -426,22 +448,35 @@ func build(slot:=-1,job:="") -> void:
 	page="build";overlay.hide();bar.hide();tell()
 	editor=preload("clan_builder.gd").new()
 	editor.host=self;editor.slot=slot;editor.cursor=plan.centre(slot)
-	if job!="":editor.kind=Plan.CATALOG.keys().find(job)
+	if job!="":editor.kind=editor.keys().find(job)
 	layer.add_child(editor)
 
 func sit() -> void:
+	if riding:return
 	if walker.seated:walker.stand()
+	elif active_lift and active_lift.available(walker.global_position):
+		cue.clear_world()
+		riding=true
+		active_lift.travel(walker,end_ride)
 	elif near_receiver:storage.open()
 	elif near_crew:settlement.industry()
 	elif is_instance_valid(bench):walker.sit(bench.global_position+Vector3.UP*.51,bench.rotation.y)
 
 func _process(delta:float) -> void:
-	if not walker or closing:return
+	if not walker or closing or riding:return
 	reload_in-=delta
 	if reload_in<=0 and client.action=="":
 		reload_in=15.;client.ask("status")
 	if page!="walk":return
 	if walker.position.y < -4:respawn()
+	active_lift=null
+	if not walker.seated:
+		for lift in lifts:
+			if lift.available(walker.global_position):
+				active_lift=lift
+				cue.present("lift","Go downstairs" if lift.upper else "Go upstairs",walker.camera,lift.global_position+Vector3.UP*1.85,walker.position+Vector3.UP*1.5,cue.action_symbol())
+				sit_button.hide()
+				return
 	bench=null
 	for i in models.size():
 		if plan.rows[i][0]=="bench" and models[i].global_position.distance_to(walker.position)<2.3:
@@ -460,7 +495,7 @@ func _process(delta:float) -> void:
 	sit_button.text="Stand" if walker.seated else ("Crew & projects" if near_crew else "Sit")
 
 func _input(event:InputEvent) -> void:
-	if locked or not event.is_pressed():return
+	if riding or locked or not event.is_pressed():return
 	if event.is_echo() and (page!="build" or not event is InputEventKey or event.keycode not in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_W,KEY_A,KEY_S,KEY_D]):return
 	var key:int=event.keycode if event is InputEventKey else KEY_NONE
 	var pad:int=event.button_index if event is InputEventJoypadButton else -1
@@ -469,7 +504,7 @@ func _input(event:InputEvent) -> void:
 	if page=="build":
 		if editor.handle(event,key,pad):get_viewport().set_input_as_handled()
 		return
-	if page=="walk" and (key in [KEY_E,KEY_F] or cue.physical_face(pad)==JOY_BUTTON_X) and (near_receiver or sit_button.visible):sit()
+	if page=="walk" and (key in [KEY_E,KEY_F] or cue.physical_face(pad)==JOY_BUTTON_X) and (active_lift or near_receiver or sit_button.visible):sit()
 	elif page=="walk" and (key==KEY_TAB or pad==JOY_BUTTON_START or key==KEY_ESCAPE or pad==JOY_BUTTON_B):menu()
 	elif page!="walk" and (key==KEY_ESCAPE or pad==JOY_BUTTON_B):
 		match page:
