@@ -1,180 +1,340 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-extends "res://scripts/skyport.gd"
-## Reuse the pier's vertex-coloured primitive baker. Each finished piece is one
-## shared, immutable mesh. Placement and collision remain local to the instance.
+extends Node3D
+## Clan furnishings have their own art direction. Wire IDs, footprints, seat
+## anchors and collider dimensions stay compatible with existing grounds.
 const Plan=preload("ground_plan.gd")
-const DARK:="413a4b"
-const BEAM:="854e45"
-const BRASS:="e6a45d"
-const BASE:="45616a"
-const PAPER:="fff2c0"
-const BLOOM:=["e47d7c","ffaca3","efc8b1","de6a83"]
-const LEAF:=["1e655e","358879","5aa268","8eba6d"]
+const INK:="111c2a"
+const RUBBER:="233345"
+const STEEL:="51688299"
+const PEARL:="e2e9e8"
+const TRIM:="9bafc399"
+const COPPER:="d9a37699"
+const LIGHT:="84fffd00"
+const ICE:="d8fdff00"
+const AMBER:="ffbb6800"
+const GLASS:="16445a"
+const SIDES:=[-1.,1.]
 var cache:Dictionary={}
 var boxes:Array=[]
 var paint:=""
+var _forms:Dictionary={}
+var _builder:=SurfaceTool.new()
+var _vertex_count:=0
+var _mat:=ShaderMaterial.new()
 
 func _ready() -> void:
-	set_process(false)
-	add_child(body);add_child(rotor)
-	_mat.vertex_color_use_as_albedo=true
-	_mat.roughness=.78
+	_mat.shader=preload("res://shaders/clan_alloy.gdshader")
 	_builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 
+func _part(form:String,at:Vector3,size:Vector3,tint:String,basis:=Basis.IDENTITY) -> void:
+	if not _forms.has(form):
+		var mesh:PrimitiveMesh
+		match form:
+			"box":mesh=BoxMesh.new()
+			"orb":
+				var sphere:=SphereMesh.new()
+				sphere.height=1;sphere.radial_segments=12;sphere.rings=6
+				mesh=sphere
+			"ring":
+				var torus:=TorusMesh.new()
+				torus.rings=32;torus.ring_segments=6;torus.inner_radius=.461;torus.outer_radius=.50
+				mesh=torus
+			_:
+				var drum:=CylinderMesh.new()
+				drum.height=1;drum.radial_segments=8 if form=="rod" else 24
+				drum.rings=0;drum.top_radius=.5 if form!="cap" else .07
+				mesh=drum
+		_forms[form]=mesh.get_mesh_arrays()
+	var arrays:Array=_forms[form]
+	var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+	var normals:PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+	_builder.set_color(Color(tint).srgb_to_linear())
+	for i in points.size():
+		_builder.set_normal(basis*(normals[i]/size).normalized())
+		_builder.add_vertex(at+basis*(points[i]*size))
+	for idx in arrays[Mesh.ARRAY_INDEX]:_builder.add_index(_vertex_count+idx)
+	_vertex_count+=points.size()
+
+func box(p:Vector3,d:Vector3,c:String,b:=Basis.IDENTITY) -> void:
+	_part("box",p,d,c,b)
+
+func drum(p:Vector3,w:float,h:float,c:String,b:=Basis.IDENTITY) -> void:
+	_part("drum",p,Vector3(w,h,w),c,b)
+
+func ring(p:Vector3,w:float,c:String,b:=Basis.IDENTITY) -> void:
+	_part("ring",p,Vector3.ONE*w,c,b)
+
+func rod(a:Vector3,b:Vector3,width:float,c:String) -> void:
+	_part("rod",(a+b)*.5,Vector3(width,a.distance_to(b),width),c,Basis(Quaternion(Vector3.UP,a.direction_to(b))))
+
+# Chamfered shells with a narrow highlight along the rim. A local basis lets
+# the same profile form both horizontal deck tiles and vertical instrument faces.
+func shell(p:Vector3,d:Vector3,c:String,b:=Basis.IDENTITY) -> void:
+	var x:=d.x*.5
+	var z:=d.z*.5
+	var cut:=minf(.24,minf(x,z)*.38)
+	var rim:=minf(cut*.31,minf(.044,d.y*.24))
+	var pts:=[Vector3(-x+cut,0,-z),Vector3(x-cut,0,-z),Vector3(x,0,-z+cut),Vector3(x,0,z-cut),Vector3(x-cut,0,z),Vector3(-x+cut,0,z),Vector3(-x,0,z-cut),Vector3(-x,0,-z+cut)]
+	_builder.set_color(Color(c).srgb_to_linear())
+	for i in 8:
+		var a:Vector3=pts[i]
+		var e:Vector3=pts[(i+1)%8]
+		var norm:Vector3=(e-a).cross(Vector3.UP).normalized()
+		for j in 2:
+			var k:Vector3=a if j==0 else e
+			var inner:=k-Vector3(signf(k.x)*rim,0,signf(k.z)*rim)
+			for row in [[inner,-d.y*.5,Vector3.DOWN],[k,-d.y*.5+rim,norm],[k,d.y*.5-rim,norm],[inner,d.y*.5,Vector3.UP]]:
+				_builder.set_normal(b*row[2]);_builder.add_vertex(p+b*(row[0]+Vector3.UP*row[1]))
+		for j in 3:
+			for n in [0,4,1,1,4,5]:_builder.add_index(_vertex_count+j+n)
+		if i>0 and i<7:
+			var start:=_vertex_count-8*i
+			for n in [start,_vertex_count+4,_vertex_count,start+3,_vertex_count+3,_vertex_count+7]:_builder.add_index(n)
+		_vertex_count+=8
+
 func post(v:Vector3,height:float) -> void:
-	_part("rod",v+Vector3.UP*height*.5,Vector3(.22,height,.22),BEAM)
-	for y in [.14,.37,height-.24]:_part("rod",v+Vector3.UP*y,Vector3(.29,.10,.29),BRASS)
-	_part("round",v+Vector3.UP*.12,Vector3(.42,.24,.42),BASE)
+	shell(v+Vector3.UP*height*.5,Vector3(.34,height,.37),RUBBER)
+	for step in [[.14,.28,.49,STEEL],[.33,.09,.44,paint],[height-.21,.39,.46,TRIM]]:
+		shell(v+Vector3.UP*step[0],Vector3(step[2],step[1],step[2]),step[3])
+	for s:float in SIDES:
+		box(v+Vector3(0,height*.5,s*.19),Vector3(.20,height-.91,.032),paint)
+		box(v+Vector3(0,height*.51,s*.21),Vector3(.049,height*.36,.021),LIGHT)
 	boxes.append([v+Vector3.UP*height*.5,Vector3(.37,height,.37)])
 
-func paper(v:Vector3) -> void:
-	_part("orb",v,Vector3(.37,.53,.37),PAPER)
-	for h in [-.23,.23]:_part("rod",v+Vector3.UP*h,Vector3(.25,.075,.25),RED)
-	bar(v+Vector3.DOWN*.24,v+Vector3.DOWN*.48,.05,BRASS)
+func portal(key:String) -> void:
+	var face:=Basis(Vector3.RIGHT,PI*.5)
+	for s:float in SIDES:
+		post(Vector3(s*1.65,0,0),3.18)
+		var brace:=Basis(Vector3.BACK,s*PI*.25)
+		box(Vector3(s*1.36,2.56,0),Vector3(.34,.91,.52),STEEL,brace)
+		box(Vector3(s*1.28,2.47,0),Vector3(.10,.82,.54),LIGHT,brace)
+		shell(Vector3(s*1.64,1.16,0),Vector3(.52,.86,.62),PEARL)
+		for z:float in SIDES:
+			box(Vector3(s*1.64,1.19,z*.32),Vector3(.3,.49,.04),INK)
+			for j in 3:box(Vector3(s*1.64,1.30-j*.11,z*.346),Vector3(.18,.032,.024),AMBER if j==0 else LIGHT)
+	shell(Vector3.UP*3.04,Vector3(3.92,.42,.83),PEARL)
+	shell(Vector3.UP*2.81,Vector3(2.54,.19,.65),INK)
+	box(Vector3.UP*2.70,Vector3(2.10,.038,.48),LIGHT)
+	for z:float in SIDES:
+		shell(Vector3(0,3.04,z*.42),Vector3(2.27,.09,.34),paint,face)
+		for s:float in SIDES:
+			for j in 3:box(Vector3(s*(1.25+j*.135),3.04,z*.423),Vector3(.066,.22,.025),STEEL,Basis(Vector3.BACK,s*.4))
+		drum(Vector3(0,3.03,z*.46),.47,.08,INK,face)
+		ring(Vector3(0,3.03,z*.51),.35,LIGHT,face)
+		box(Vector3(0,3.03,z*.53),Vector3(.108,.108,.035),ICE,Basis(Vector3.BACK,.785))
+	if key=="wall":
+		box(Vector3.UP*1.4,Vector3(3.3,2.67,.10),INK)
+		for i:float in SIDES:
+			shell(Vector3(.78*i,1.4,0),Vector3(1.47,.225,2.52),PEARL,face)
+			box(Vector3(i*.77,1.3,0),Vector3(1.42,.42,.24),paint)
+			for j in 6:box(Vector3(i*.85,.35+j*.08,0),Vector3(.75,.034,.25),STEEL)
+		boxes.append([Vector3.UP*1.42,Vector3(3.45,2.84,.23)])
+	else:boxes.append([Vector3.UP*2.93,Vector3(3.91,.4,.54)])
 
 func house(key:String) -> void:
 	var hall:=key=="hall"
 	var x:=2.92 if hall else 2.42
 	var z:=2.40 if hall else 1.4
-	for i:float in [-1,1]:
-		for j:float in [-1,1]:
+	for i:float in SIDES:
+		for j:float in SIDES:
 			post(Vector3(i*x,0,j*z),3.02)
-			bar(Vector3(i*x,2.25,j*z),Vector3(i*(x-.63),2.84,j*z),.13,BRASS)
-			paper(Vector3(i*(x-.77),2.35,j*z))
-		block(Vector3(0,2.92,i*z),Vector3(2*x+.64,.24,.24),BEAM)
-		block(Vector3(i*x,2.92,0),Vector3(.24,.24,2*z+.64),BEAM)
-		# Raised edges and inset battens under the eaves.
-		var pitch:=atan(1.13/(z+.21))
-		for n in 6:
-			var t:float=(n+.5)/6.0
-			var span:=z+.45
-			var ridge:=4.15-t*1.12+.14*pow(t,6)
-			block(Vector3(0,ridge,i*t*span),Vector3(2*x+.64+.47*t,.16,span*.21),paint,false,pitch*i)
-		block(Vector3(0,3.14,i*(z+.41)),Vector3(2*x+1.12,.09,.11),BRASS)
-		block(Vector3(i*x,4.26,0),Vector3(.27,.28,.31),BRASS)
+			box(Vector3(i*(x-.31),2.65,j*z),Vector3(.32,1.02,.45),TRIM,Basis(Vector3.BACK,i*.76))
+			box(Vector3(i*(x-.43),2.57,j*z),Vector3(.054,.92,.46),LIGHT,Basis(Vector3.BACK,i*.76))
 		if hall:
-			block(Vector3(i*x,.49,0),Vector3(.16,.84,2*z),BEAM)
-			block(Vector3(i*x,.96,0),Vector3(.23,.1,2*z),BRASS)
+			box(Vector3(i*x,.49,0),Vector3(.16,.84,2*z),STEEL)
+			shell(Vector3(i*x,.96,0),Vector3(.23,.1,2*z),paint)
 			boxes.append([Vector3(i*x,.48,0),Vector3(.19,.96,2*z)])
-			for side in [-1,1]:
-				for n in 6:
-					block(Vector3(i*x,1.77,side*(1.05+.21*n)),Vector3(.12,1.51,.15),PAPER if n%2 else WOOD)
-	block(Vector3(0,4.18,0),Vector3(2*x+.61,.23,.29),DARK)
+		shell(Vector3(i*x,3.6,0),Vector3(.82,.61,2*z+.55),PEARL)
+		for n in 8:
+			box(Vector3(i*x,3.923,(n-3.5)*.25),Vector3(.48,.036,.12),RUBBER)
+		shell(Vector3(0,3.34,i*(z+.44)),Vector3(x*1.42,.48,.12),paint)
+		for s:float in SIDES:
+			box(Vector3(s*x*.54,3.34,i*(z+.51)),Vector3(x*.27,.072,.04),LIGHT)
+	shell(Vector3.UP*3.32,Vector3(2*x+.78,.59,2*z+.81),PEARL)
+	shell(Vector3.UP*3.02,Vector3(2*x-.61,.12,2*z-.44),RUBBER)
+	shell(Vector3.UP*3.66,Vector3(2*x-.98,.13,2*z+.14),STEEL)
+	for step in [[3.78,1.72,.16,INK],[3.91,1.56,.18,paint],[4.02,1.36,.09,GLASS]]:
+		drum(Vector3.UP*step[0],z*step[1],step[2],step[3])
+	ring(Vector3.UP*4.07,z*1.28,LIGHT)
+	_part("orb",Vector3.UP*4.04,Vector3(z*1.17,.46,z*1.17),GLASS)
+	ring(Vector3.UP*2.92,z*1.49,ICE)
+	drum(Vector3.UP*2.93,z*.9,.074,paint)
+	ring(Vector3.UP*2.88,z*.74,LIGHT)
 	boxes.append([Vector3(0,3.35,0),Vector3(x*2+.8,.65,z*2+.8)])
 
 func kiosk(key:String) -> void:
-	for side:float in [-1,1]:
+	var face:=Basis(Vector3.RIGHT,PI*.5)
+	shell(Vector3(0,1.23,-1.),Vector3(3.,.16,2.37),RUBBER,face)
+	shell(Vector3(0,.52,-.08),Vector3(3.2,1.02,1.87),PEARL)
+	shell(Vector3(0,1.01,-.08),Vector3(3.4,.15,2.01),INK)
+	shell(Vector3(0,.53,.86),Vector3(2.82,.074,.58),paint,face)
+	box(Vector3(0,.53,.91),Vector3(1.61,.04,.016),LIGHT)
+	for side:float in SIDES:
 		post(Vector3(1.51*side,0,-.92),2.57)
-		paper(Vector3(side*1.46,1.8,.91))
-		bar(Vector3(side*1.5,1.45,-.9),Vector3(side*1.5,2.27,.77),.11,BEAM)
-	block(Vector3(0,1.15,-1.),Vector3(2.9,2.2,.10),DARK)
-	block(Vector3(0,.49,.1),Vector3(3.22,.93,1.39),BEAM)
-	block(Vector3(0,.98,.1),Vector3(3.4,.13,1.57),BRASS)
-	block(Vector3(0,.58,.82),Vector3(2.88,.5,.07),paint)
-	for n in 9:
-		var x:float=(n-4)*.41
-		var stripe:=paint if n%2==0 else MILK
-		block(Vector3(x,2.55,0),Vector3(.415,.13,2.72),stripe,false,.21)
-		_part("orb",Vector3(x,2.25,1.32),Vector3(.41,.32,.14),stripe)
-		if n%2==1:
-			var shade:String=[RED,JADE,SUN,"76a4cc"][n/2]
-			if key=="cloth":
-				for j in 3:block(Vector3(x,1.09+j*.11,.21),Vector3(.61,.098,.75),shade if j!=1 else MILK)
-			elif key=="food":
-				_part("round",Vector3(x,1.18,.23),Vector3(.41,.34,.41),shade)
-				_part("round",Vector3(x,1.37,.23),Vector3(.46,.07,.46),MILK)
-			else:
-				_part("orb",Vector3(x,1.31,.23),Vector3(.53,.55,.45),shade)
-				for s in [-1,1]:
-					_part("orb",Vector3(x+.17*s,1.53,.22),Vector3.ONE*.17,shade)
-					_part("orb",Vector3(x+.09*s,1.35,.435),Vector3.ONE*.052,DARK)
+		box(Vector3(side*1.5,2.29,-.39),Vector3(.19,.18,1.28),STEEL,Basis(Vector3.RIGHT,-.50))
+	shell(Vector3(0,2.66,-.17),Vector3(3.73,.26,2.45),PEARL)
+	shell(Vector3(0,2.84,-.25),Vector3(3.34,.15,1.87),paint)
+	# Service hatches and a product-specific marker visible to the overhead camera.
+	shell(Vector3(0,2.93,-.25),Vector3(2.61,.052,1.37),RUBBER)
+	for s:float in SIDES:
+		for j in 5:box(Vector3(1.015*s,2.96,-.64+.19*j),Vector3(.35,.032,.068),TRIM)
+	var marker:=Vector3(0,2.971,-.25)
+	match key:
+		"cloth":
+			for i in 3:box(marker+Vector3(0,0,(i-1)*.205),Vector3(.92,.035,.093),ICE,Basis(Vector3.UP,.23))
+		"food":
+			ring(marker,.83,ICE);ring(marker+Vector3(.46,0,0),.33,ICE)
+		"games":
+			for i in 2:box(marker+Vector3.LEFT*.24,Vector3(.57,.05,.14),ICE,Basis(Vector3.UP,i*PI*.5))
+			for i in 2:drum(marker+Vector3(.28+.18*i,0,.08-.16*i),.15,.055,ICE)
+	box(Vector3(0,2.51,.81),Vector3(2.7,.045,.22),ICE)
+	for n in 4:
+		var x:float=(n-1.5)*.71
+		var shade:String=[paint,"88c6bf","bc8b9b","daac74"][n]
+		shell(Vector3(x,1.77,-.85),Vector3(.66,.095,1.16),GLASS,face)
+		for j in 3:
+			box(Vector3(x-.06*j,2.14-j*.078,-.792),Vector3(.43-j*.1,.03,.014),LIGHT if j==0 else TRIM)
+		var p:=Vector3(x,1.11,.11)
+		drum(p,.61,.06,STEEL)
+		if key=="cloth":
+			for j in 3:shell(p+Vector3.UP*(.09+.117*j),Vector3(.55,.106,.66),shade if j!=1 else PEARL)
+		elif key=="food":
+			drum(p+Vector3.UP*.21,.34,.36,shade)
+			drum(p+Vector3.UP*.41,.36,.072,INK)
+			drum(p+Vector3.UP*.29,.35,.032,ICE)
+		else:
+			_part("orb",p+Vector3.UP*.31,Vector3(.55,.51,.5),shade)
+			shell(p+Vector3(0,.32,.22),Vector3(.42,.12,.21),INK,face)
+			for s:float in SIDES:
+				drum(p+Vector3(.092*s,.33,.285),.065,.022,LIGHT,face)
+				drum(p+Vector3(.23*s,.48,0),.12,.2,PEARL)
 	boxes.append([Vector3(0,.65,-.1),Vector3(3.3,1.3,2.1)])
+
+func frond(p:Vector3,angle:float,tilt:float,h:float,w:float,c:String) -> void:
+	var b:=Basis(Vector3.UP,angle)*Basis(Vector3.RIGHT,tilt)
+	_part("cap",p+b.y*h*.48,Vector3(w,h,w*.41),c,b)
 
 func plant(key:String) -> void:
 	var flower:=key=="tree"
-	_part("round",Vector3.UP*.22,Vector3(1.64,.39,1.64),BASE)
-	_part("round",Vector3.UP*.42,Vector3(1.73,.09,1.73),BRASS)
-	_part("orb",Vector3.UP*.4,Vector3(1.55,.3,1.55),LEAF[0])
-	bar(Vector3.ZERO,Vector3(.17,2.7,0),.33,BEAM)
-	for i in 12:
-		var u:=float(i)/12.
-		var tip:=Vector3(cos(i*2.4)*(.77-.53*u),1.9+u*1.69,sin(i*2.4)*(.77-.53*u))
-		bar(Vector3(.12,tip.y-.86,0),tip,.13,BEAM)
-		_part("orb",tip,Vector3(1.39,.96 if flower else .6,1.28),(BLOOM if flower else LEAF)[i%4])
+	for step in [[.16,1.43,.32,STEEL],[.35,1.53,.09,LIGHT],[.50,1.7,.25,PEARL],[.64,1.49,.045,GLASS]]:
+		drum(Vector3.UP*step[0],step[1],step[2],step[3])
+	for i in 8:
+		var a:=i*TAU/8.
+		box(Vector3(sin(a)*.85,.49,cos(a)*.85),Vector3(.18,.21,.04),paint,Basis(Vector3.UP,a))
+	var stem:=Vector3.UP*.65
+	rod(stem,Vector3.UP*3.37,.18,"24516a")
+	for i in 18:
+		var a:=i*2.4
+		var u:=i/18.
+		var n:=Vector3(sin(a),0,cos(a))
+		var base:=stem+Vector3.UP*(.44+u*2.18)
+		var tip:=base+n*(.86-.49*u)+Vector3.UP*.46
+		var shade:String=["178988","60c6a9","4688b0","315a77"][i%4]
+		if flower:
+			rod(base,tip,.06,shade)
+			for j in 3:frond(tip,a+j*TAU/3.,.83,.45,.23,shade if j==0 else "93c6d3")
+			_part("orb",tip+Vector3.UP*.24,Vector3(.174,.28,.174),AMBER if i%3 else LIGHT)
+		else:
+			frond(base,a,1.04,1.22-u*.88,.42,shade)
+			frond(base+Vector3.UP*.045,a,1.02,1.19-u*.88,.086,LIGHT if i%3==0 else TRIM)
 	boxes.append([Vector3.UP*.7,Vector3(1.28,1.4,1.28)])
+
+func pool() -> void:
+	for step in [[.14,3.87,.27,STEEL],[.29,3.81,.07,LIGHT],[.37,3.73,.10,PEARL],[.426,3.5,.042,"237d92"]]:
+		drum(Vector3.UP*step[0],step[1],step[2],step[3])
+	for i in 9:
+		var a:=i*TAU/9.
+		var v:=Vector3(cos(a)*1.29,.47,sin(a)*1.29)
+		drum(v,.48,.042,"58bba9")
+		if i%2:
+			for j in 4:frond(v,a+j*PI*.5,.94,.24,.15,ICE)
+			_part("orb",v+Vector3.UP*.13,Vector3.ONE*.13,AMBER)
+	for i in 3:
+		drum(Vector3.UP*(.56+i*.26),1.38-i*.37,.19,paint if i==1 else PEARL)
+		ring(Vector3.UP*(.67+i*.26),1.31-i*.37,LIGHT)
+	_part("orb",Vector3.UP*1.57,Vector3.ONE*.62,"3bb6ce")
+	ring(Vector3.UP*1.57,1.12,ICE,Basis(Vector3.BACK,.42))
+	boxes.append([Vector3.UP*.43,Vector3(3,.86,3)])
+
+func furniture(wide:bool) -> void:
+	var top:=.76 if wide else .43
+	var w:=3.43 if wide else 2.74
+	var d:=1.33 if wide else .66
+	for s:float in SIDES:
+		shell(Vector3(s*w*.34,top*.5,0),Vector3(.38,top,d*.74),STEEL)
+		shell(Vector3(s*w*.34,.071,0),Vector3(.67,.14,d*.92),INK)
+	shell(Vector3.UP*(top-.1),Vector3(w-.07,.10,d-.06),LIGHT)
+	shell(Vector3.UP*top,Vector3(w,.14,d),PEARL)
+	if wide:
+		shell(Vector3.UP*(top+.076),Vector3(1.25,.031,d),paint)
+		for i in 3:
+			for s:float in SIDES:
+				var p:=Vector3((i-1)*.91,.863,s*.394)
+				drum(p,.39,.031,RUBBER)
+				drum(p+Vector3.UP*.025,.32,.029,TRIM)
+				drum(p+Vector3(.305,.069,0),.127,.158,GLASS)
+	else:
+		for i in 3:
+			var p:=Vector3((i-1)*.89,.525,0)
+			shell(p,Vector3(.857,.085,.61),paint)
+			shell(p+Vector3(0,.25,-.34),Vector3(.875,.61,.15),RUBBER)
+			shell(p+Vector3(0,.27,-.27),Vector3(.77,.47,.13),paint)
+			box(p+Vector3(0,.43,-.196),Vector3(.49,.028,.02),ICE)
+	boxes.append([Vector3.UP*top*.5,Vector3(w,top,d)])
+
+func lighting(key:String) -> void:
+	post(Vector3.ZERO,2.4)
+	if key=="lamp":
+		for step in [[1.79,.49,.25,paint],[2.25,.36,.69,ICE],[2.61,.55,.092,STEEL],[2.72,.45,.09,paint]]:
+			drum(Vector3.UP*step[0],step[1],step[2],step[3])
+		for s:float in SIDES:box(Vector3(s*.211,2.22,0),Vector3(.061,.68,.074),STEEL)
+		ring(Vector3.UP*2.65,.78,LIGHT)
+	else:
+		shell(Vector3(0,1.7,.2),Vector3(.8,.08,1.34),paint,Basis(Vector3.RIGHT,PI*.5))
+		for s:float in SIDES:
+			box(Vector3(s*.252,1.72,.25),Vector3(.028,1.15,.018),TRIM)
+			box(Vector3(s*.101,1.52,.25),Vector3(.23,.037,.021),LIGHT,Basis(Vector3.BACK,s*.6))
+		ring(Vector3(0,1.93,.252),.37,ICE,Basis(Vector3.RIGHT,PI*.5))
+		box(Vector3(0,1.93,.27),Vector3(.14,.14,.026),ICE,Basis(Vector3.BACK,.785))
+
+func floor_piece(key:String) -> void:
+	var extent:=Plan.rect([key,0,0,0,0]).size
+	var color:String={"path":STEEL,"deck":RUBBER,"rug":paint}[key]
+	box(Vector3.UP*.03,Vector3(extent.x-.025,.05,extent.y-.025),INK)
+	shell(Vector3.UP*.057,Vector3(extent.x-.075,.023,extent.y-.075),color)
+	for side:float in SIDES:
+		var x:=side*(extent.x*.5-.23)
+		box(Vector3(x,.074,0),Vector3(.05,.008,extent.y-.44),TRIM if key!="path" else LIGHT)
+		if key=="path":
+			box(Vector3(side*.194,.077,0),Vector3(.46,.009,.072),ICE,Basis(Vector3.UP,-side*.49))
+		else:
+			for j in 4:
+				box(Vector3(side*(1.25-j*.19),.075,side*(extent.y*.5-.25)),Vector3(.113,.008,.12),AMBER if j==0 else TRIM)
+	if key!="path":
+		ring(Vector3.UP*.085,1.72,TRIM)
+		ring(Vector3.UP*.086,1.38,ICE if key=="deck" else PEARL)
+		box(Vector3.UP*.078,Vector3(.6,.012,.6),paint if key=="deck" else RUBBER,Basis(Vector3.UP,PI*.25))
 
 func craft(key:String) -> void:
 	match key:
 		"hall","gallery":house(key)
+		"wall","gate":portal(key)
 		"cloth","food","games":kiosk(key)
-		"tree","pine":plant(key)
-		"gate","wall":
-			for s in [-1,1]:post(Vector3(1.65*s,0,0),3.18)
-			block(Vector3(0,2.75,0),Vector3(3.61,.18,.27),BEAM)
-			block(Vector3(0,3.07,0),Vector3(4,.19,.68),paint)
-			block(Vector3(0,3.19,0),Vector3(4,.07,.72),BRASS)
-			if key=="wall":
-				block(Vector3(0,1.4,0),Vector3(3.3,2.67,.10),PAPER)
-				for i in 11:block(Vector3((i-5)*.3,1.4,0),Vector3(.045,2.67,.15),BEAM)
-				for i in 4:block(Vector3(0,.26+i*.75,0),Vector3(3.3,.09,.16),paint)
-				boxes.append([Vector3.UP*1.42,Vector3(3.45,2.84,.23)])
-			else:
-				for s in [-1,1]:paper(Vector3(1.15*s,2.46,0))
-				boxes.append([Vector3.UP*2.93,Vector3(3.91,.4,.54)])
-		"pool":
-			for step in [[.14,3.87,.27,BASE],[.3,3.73,.1,BRASS],[.36,3.5,.055,"418f9e"]]:
-				_part("round",Vector3.UP*step[0],Vector3(step[1],step[2],step[1]),step[3])
-			for i in 9:
-				var v:=Vector3(cos(i*2.38)*1.28,.412,sin(i*2.38)*1.25)
-				_part("orb",v,Vector3(.54,.044,.42),LEAF[i%4])
-				if i%2: _part("orb",v+Vector3.UP*.10,Vector3(.24,.19,.23),BLOOM[i%4])
-			for i in 3:
-				_part("cap",Vector3.UP*(.67+.39*i),Vector3(1.72-i*.47,.57,1.72-i*.47),paint)
-				_part("round",Vector3.UP*(.94+.39*i),Vector3(1.09-.27*i,.10,1.09-.27*i),PAPER)
-			boxes.append([Vector3.UP*.43,Vector3(3,.86,3)])
-		"table","bench":
-			var wide:=key=="table"
-			var top:=.76 if wide else .43
-			var w:=3.43 if wide else 2.74
-			var d:=1.33 if wide else .66
-			for i in [-1,1]:
-				block(Vector3(i*w*.39,top*.5,0),Vector3(.18,top,d),BEAM)
-			block(Vector3(0,top,0),Vector3(w,.13,d),WOOD)
-			if wide:
-				block(Vector3(0,top+.075,0),Vector3(1.35,.03,d+.02),paint)
-				for i in [-1,0,1]:
-					for j in [-1,1]:_part("round",Vector3(.88*i,.867,.42*j),Vector3(.4,.05,.4),PAPER)
-			else:
-				block(Vector3(0,.73,-.34),Vector3(w,.45,.14),paint)
-				block(Vector3(0,.98,-.34),Vector3(w,.08,.19),BRASS)
-			boxes.append([Vector3.UP*top*.5,Vector3(w,top,d)])
+		"pine","tree":plant(key)
+		"table","bench":furniture(key=="table")
+		"pool":pool()
+		"lamp","flag":lighting(key)
+		"path","deck","rug":floor_piece(key)
 		"bed":
-			block(Vector3.UP*.26,Vector3(2.89,.49,.88),BASE)
-			block(Vector3.UP*.46,Vector3(2.94,.06,.94),BRASS)
-			for i in 11:
-				var p:=Vector3((i-5)*.234,.59,sin(2.4*i)*.17)
-				_part("orb",p,Vector3.ONE*.51,LEAF[i%4])
-				_part("orb",p+Vector3.UP*.21,Vector3.ONE*.255,paint if i%2 else MILK)
+			shell(Vector3.UP*.24,Vector3(2.87,.48,.85),PEARL)
+			shell(Vector3.UP*.44,Vector3(2.9,.061,.89),LIGHT)
+			shell(Vector3.UP*.51,Vector3(2.94,.08,.94),STEEL)
+			for i in 8:
+				var p:=Vector3((i-3.5)*.338,.56,sin(i)*.10)
+				drum(p,.32,.096,paint)
+				for j in 3:frond(p,i+j*TAU/3.,.45,.34+.10*sin(i),.148,"63cab3")
+				_part("orb",p+Vector3.UP*(.32+.1*sin(i)),Vector3(.148,.22,.148),LIGHT if i%2 else AMBER)
 			boxes.append([Vector3.UP*.32,Vector3(2.9,.64,.9)])
-		"flag","lamp":
-			post(Vector3.ZERO,2.4)
-			if key=="lamp":
-				paper(Vector3.UP*2.34)
-				_part("cap",Vector3.UP*2.72,Vector3(.87,.26,.87),paint)
-			else:
-				bar(Vector3(-.44,2.36,0),Vector3(.44,2.36,0),.09,BRASS)
-				block(Vector3(0,1.71,.113),Vector3(.7,1.27,.05),paint)
-				block(Vector3(0,1.82,.148),Vector3(.34,.34,.02),PAPER)
-		"path","deck","rug":
-			var extent:=Plan.rect([key,0,0,0,0]).size
-			var color:String={"path":"b4a591","deck":"aa6944","rug":paint}[key]
-			block(Vector3.UP*.035,Vector3(extent.x-.03,.06,extent.y-.03),color)
-			if key=="rug":
-				for side in [-1,1]:
-					block(Vector3(side*1.8,.07,0),Vector3(.095,.016,2.8),BRASS)
-					block(Vector3(0,.07,side*1.32),Vector3(3.68,.016,.095),BRASS)
-			else:
-				for i in range(1,8):block(Vector3(0,.067,extent.y*(i/8.-.5)),Vector3(extent.x-.04,.006,.02),BEAM if key=="deck" else "8d806e")
 
 func piece(item:Array,ghost:=false) -> MeshInstance3D:
 	var key:String=item[0]

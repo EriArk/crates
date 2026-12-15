@@ -135,7 +135,7 @@ func island() -> void:
 	var turf := ShaderMaterial.new();turf.shader=load("res://shaders/meadow.gdshader");turf.set_shader_parameter("meadow_dark",Vector3(0.20,0.38,0.22));turf.set_shader_parameter("meadow_light",Vector3(0.30,0.48,0.27))
 	terrain=finish(s,turf,true);terrain.name="IslandGround"
 	var plaza := CylinderMesh.new();plaza.top_radius=build_radius;plaza.bottom_radius=build_radius;plaza.height=0.08;plaza.radial_segments=128
-	var tiles := ShaderMaterial.new();tiles.shader=load("res://shaders/personal_floor.gdshader")
+	var tiles := ShaderMaterial.new();tiles.shader=load("res://shaders/clan_deck.gdshader" if clan_space else "res://shaders/personal_floor.gdshader")
 	geometry(plaza,tiles,Vector3(0,1.42,0),true)
 	ring(24.1,0.36,1.47,material("dbc7a6"));ring(23.45,0.07,1.47,material("998e75"))
 	var water := PlaneMesh.new();water.size=Vector2(1800,1800)
@@ -226,7 +226,7 @@ func grass() -> void:
 func station() -> void:
 	spawn=Vector3(0,0.3,23);build_radius=24
 	var disk := CylinderMesh.new();disk.top_radius=34;disk.bottom_radius=33;disk.height=1.5;disk.radial_segments=128
-	var deck := ShaderMaterial.new();deck.shader=load("res://shaders/personal_floor.gdshader");deck.set_shader_parameter("station",true)
+	var deck := ShaderMaterial.new();deck.shader=load("res://shaders/clan_deck.gdshader" if clan_space else "res://shaders/personal_floor.gdshader");deck.set_shader_parameter("station",true)
 	terrain=geometry(disk,deck,Vector3(0,-0.75,0),true);terrain.name="StationDeck"
 	for r in [24.0,29.8,33.1]:ring(r,0.09,0.015,material("75cbd1",true))
 	ring(32.9,1.35,0.012,material("c3cfca"));ring(24,0.38,0.012,material("aa9775"))

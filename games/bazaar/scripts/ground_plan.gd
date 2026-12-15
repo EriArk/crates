@@ -3,24 +3,24 @@ extends RefCounted
 ## A plot contains only catalog keys and grid coordinates. Never paths or packed nodes.
 const LIMIT:=128
 const CATALOG:={
-	"hall":["Meeting hall",7,6,"Open pavilion"],
+	"hall":["Meeting hall",7,6,"Crew pavilion"],
 	"gallery":["Gallery",6,4,"Covered promenade"],
-	"gate":["Lantern gate",4,1,"Pass underneath"],
-	"wall":["Screen",4,1,"Partition"],
-	"cloth":["Silk booth",4,3,"Fabric display"],
-	"food":["Tea kiosk",4,3,"Tea room"],
-	"games":["Festival kiosk",4,3,"Toy collection"],
-	"table":["Banquet table",4,2,"Dining room"],
-	"bench":["Bench",3,1,"Two seats"],
+	"gate":["Portal arch",4,1,"Pass underneath"],
+	"wall":["Bulkhead screen",4,1,"Partition"],
+	"cloth":["Textile pod",4,3,"Fabric display"],
+	"food":["Tea pod",4,3,"Tea room"],
+	"games":["Toy pod",4,3,"Toy collection"],
+	"table":["Mess table",4,2,"Dining room"],
+	"bench":["Crew bench",3,1,"Two seats"],
 	"pool":["Lily pond",4,4,"Garden"],
 	"tree":["Blossom tree",3,3,"Garden"],
 	"pine":["Jade pine",3,3,"Garden"],
-	"bed":["Flower box",3,1,"Garden"],
-	"lamp":["Paper lantern",1,1,"Lighting"],
-	"flag":["Festival flags",1,1,"Decoration"],
-	"path":["Stone path",2,2,"Ground"],
-	"deck":["Cedar deck",4,4,"Ground"],
-	"rug":["Woven rug",4,3,"Ground"]
+	"bed":["Hydroponic bed",3,1,"Garden"],
+	"lamp":["Light column",1,1,"Lighting"],
+	"flag":["Clan pennant",1,1,"Decoration"],
+	"path":["Guide strip",2,2,"Ground"],
+	"deck":["Deck plate",4,4,"Ground"],
+	"rug":["Cabin rug",4,3,"Ground"]
 }
 const TINTS:=["258b85","c9554b","5679b8","9966a9","eba94b"]
 var rows:Array=[]
