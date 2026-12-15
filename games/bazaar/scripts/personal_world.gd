@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
 ## Two local, empty starting grounds. Scenery never grants ownership or purchases.
+var clan_space:=false
 var kind := "island"
 var destinations: Array[Dictionary] = []
 var spawn := Vector3(0,1.6,18)
@@ -310,7 +311,7 @@ func _ready() -> void:
 		env.ambient_light_color=Color("c5e2e7");env.ambient_light_energy=0.32;sun.light_color=Color("fff1cf");sun.light_energy=0.55
 		env.fog_enabled=true;env.fog_mode=Environment.FOG_MODE_DEPTH;env.fog_depth_begin=100;env.fog_depth_end=450;env.fog_density=0.25;env.fog_light_color=Color("c7e8e6");env.fog_sky_affect=0
 		island()
-		build_office()
+		if not clan_space:build_office()
 	else:
 		var cosmos:=ShaderMaterial.new();cosmos.shader=load("res://shaders/cosmos.gdshader");cosmos.set_shader_parameter("dust",preload("res://assets/sky/star-cloud.jpg"));sky.sky_material=cosmos
 		env.ambient_light_color=Color("9cb2dd");env.ambient_light_energy=0.65;sun.light_color=Color("e8dbff");sun.light_energy=0.8

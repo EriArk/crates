@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Control
+const Plan=preload("ground_plan.gd")
+const Deck=preload("res://addons/traineros/deck_ui.gd")
+var host
+var camera:=Camera3D.new()
+var ghost:MeshInstance3D
+var cursor:=Vector2i.ZERO
+var kind:=0
+var angle:=0
+var color:=0
+var held:=-1
+var item:Array=[]
+var issue:=""
+var delay:=0.
+var nameplate:Label
+var note:Label
+var count:Label
+var pick:Button
+var remove:Button
+var undo:Button
+var place:Button
+var zoom:=26.
+
+func tool(parent:Node,text:String,fn:Callable,symbol:="",tone:=Deck.AQUA) -> Button:
+	var b:Button=host.button(parent,text,fn,symbol,tone)
+	b.focus_mode=Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size",14)
+	return b
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter=Control.MOUSE_FILTER_PASS
+	add_child(camera);camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.keep_aspect=Camera3D.KEEP_WIDTH;camera.current=true
+	var head:=PanelContainer.new();add_child(head);Deck.panel(head,12,8)
+	head.position=Vector2(14,14)
+	var labels:=VBoxContainer.new();head.add_child(labels)
+	nameplate=host.label_in(labels,"",19,Deck.INK)
+	Deck.heading(nameplate,"work",Deck.AQUA,21)
+	note=host.label_in(labels,"",14)
+	var meta:=PanelContainer.new();add_child(meta);Deck.panel(meta,12,8)
+	meta.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	meta.offset_right=-14;meta.offset_left=-194;meta.offset_top=14
+	count=host.label_in(meta,"",15,Deck.GOLD)
+	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var bottom:=PanelContainer.new();add_child(bottom);Deck.panel(bottom,10,8)
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_left=12;bottom.offset_right=-12;bottom.offset_top=-70;bottom.offset_bottom=-14
+	var strip:=HBoxContainer.new();bottom.add_child(strip)
+	tool(strip,"Prev",cycle.bind(-1),"back")
+	tool(strip,"Next",cycle.bind(1),"next")
+	tool(strip,"Turn",turn,"refresh")
+	tool(strip,"Tint",dye,"paint")
+	pick=tool(strip,"Move",grab,"focus")
+	remove=tool(strip,"Delete",erase,"minus",Deck.ROSE)
+	undo=tool(strip,"Undo",revert,"back")
+	place=tool(strip,"Place",commit,"plus",Deck.GOLD)
+	tool(strip,"Done",back,"exit")
+	host.feedback.offset_top=-114;host.feedback.offset_bottom=-80
+	redraw()
+
+func finish() -> void:
+	if held>=0 and held<host.models.size():host.models[held].show()
+	if ghost:ghost.queue_free()
+	host.editor=null
+	host.walker.camera.current=true
+	host.feedback.offset_top=-43;host.feedback.offset_bottom=-9
+	queue_free()
+
+func back() -> void:
+	if host.client.action=="save":return
+	if held>=0:cancel_move();redraw()
+	else:host.menu()
+
+func cancel_move() -> void:
+	if held>=0:host.models[held].show()
+	held=-1
+
+func saved() -> void:
+	held=-1;redraw()
+
+func cycle(step:int) -> void:
+	if host.client.action=="save":return
+	cancel_move()
+	kind=posmod(kind+step,Plan.CATALOG.size());angle=0;redraw()
+
+func turn() -> void:
+	angle=(angle+1)%4;redraw()
+
+func dye() -> void:
+	color=(color+1)%Plan.TINTS.size();redraw()
+
+func grab() -> void:
+	if host.client.action=="save":return
+	if held>=0:cancel_move();redraw();return
+	held=host.plan.at(Vector2(cursor))
+	if held<0:return
+	var row:Array=host.plan.rows[held]
+	kind=Plan.CATALOG.keys().find(row[0]);angle=row[3];color=row[4]
+	cursor=Vector2i(row[1],row[2])
+	host.models[held].hide();redraw()
+
+func save(rows:Array,op:="edit") -> void:
+	if host.client.action!="":host.tell("Syncing… Try again shortly.");return
+	host.pending_change=op
+	host.ask("save",{"objects":rows,"revision":str(host.clan.revision).trim_suffix(".0")})
+
+func commit() -> void:
+	if issue!="":return
+	var next:Array=host.plan.rows.duplicate()
+	if held>=0:next[held]=item
+	else:next.append(item)
+	save(next)
+
+func erase() -> void:
+	if held<0:return
+	var next:Array=host.plan.rows.duplicate();next.remove_at(held);save(next)
+
+func revert() -> void:
+	if host.plan.history.is_empty():return
+	save(host.plan.history.back(),"undo")
+
+func redraw() -> void:
+	if ghost:ghost.queue_free()
+	if host.client.action=="":host.tell()
+	item=[Plan.CATALOG.keys()[kind],cursor.x,cursor.y,angle,color]
+	issue=host.plan.conflict(item,held)
+	ghost=host.kit.piece(item,true);host.kit.add_child(ghost)
+	ghost.transparency=.24 if issue=="" else .56
+	camera.size=zoom
+	var target:=Vector3(cursor.x,host.kit.position.y+1.2,cursor.y)
+	camera.position=target+Vector3(0,25,17)
+	camera.look_at(target)
+	var over:int=host.plan.at(Vector2(cursor))
+	pick.text="Cancel" if held>=0 else "Move"
+	remove.disabled=held<0;pick.disabled=held<0 and over<0
+	place.disabled=issue!="";undo.disabled=host.plan.history.is_empty()
+	nameplate.text=("Moving   ·   " if held>=0 else "")+Plan.CATALOG[item[0]][0]
+	count.text="%d / 128     ·     %d°"%[host.models.size(),angle*90]
+	note.text=issue if issue!="" else "L1 / R1   Browse    ·    X   Turn    ·    Y   Move    ·    A   Place"
+	if Input.get_connected_joypads().is_empty() and issue=="":note.text="Q / E   Browse    ·    R   Turn    ·    F   Move    ·    Enter   Place"
+	note.modulate=Deck.ROSE if issue!="" else Color.WHITE
+	queue_redraw()
+
+func _draw() -> void:
+	if not is_instance_valid(ghost):return
+	var zone:=Plan.rect(item)
+	var footprint:=PackedVector2Array()
+	for p in [zone.position,Vector2(zone.end.x,zone.position.y),zone.end,Vector2(zone.position.x,zone.end.y),zone.position]:
+		footprint.append(camera.unproject_position(Vector3(p.x,host.kit.position.y,p.y)))
+	var ink:=Deck.AQUA if issue=="" else Deck.ROSE
+	draw_colored_polygon(footprint.slice(0,4),Color(ink,.17))
+	draw_polyline(footprint,ink,2.5,true)
+	var centre:=camera.unproject_position(Vector3(cursor.x,host.kit.position.y,cursor.y))
+	draw_circle(centre,6,Deck.BG)
+	draw_circle(centre,4,Color(Plan.TINTS[color]))
+
+func move_to(p:Vector2i) -> void:
+	var next:=p.clamp(Vector2i(-24,-24),Vector2i(24,24))
+	if next!=cursor:cursor=next;redraw()
+
+func _gui_input(event:InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			var hit=Plane(Vector3.UP,host.kit.position.y).intersects_ray(camera.project_ray_origin(event.position),camera.project_ray_normal(event.position))
+			if hit!=null:move_to(Vector2i(roundi(hit.x),roundi(hit.z)))
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			zoom=clampf(zoom+(3 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -3),16,70);redraw()
+
+func _process(delta:float) -> void:
+	delay-=delta
+	if delay>0:return
+	for device in Input.get_connected_joypads():
+		var v:=Vector2(Input.get_joy_axis(device,JOY_AXIS_LEFT_X),Input.get_joy_axis(device,JOY_AXIS_LEFT_Y))
+		if v.length()>.43:
+			move_to(cursor+Vector2i(v.normalized().round()));delay=.14;return
+
+func handle(_event:InputEvent,k:int,b:int) -> bool:
+	if k in [KEY_LEFT,KEY_A] or b==JOY_BUTTON_DPAD_LEFT:move_to(cursor+Vector2i.LEFT)
+	elif k in [KEY_RIGHT,KEY_D] or b==JOY_BUTTON_DPAD_RIGHT:move_to(cursor+Vector2i.RIGHT)
+	elif k in [KEY_UP,KEY_W] or b==JOY_BUTTON_DPAD_UP:move_to(cursor+Vector2i.UP)
+	elif k in [KEY_DOWN,KEY_S] or b==JOY_BUTTON_DPAD_DOWN:move_to(cursor+Vector2i.DOWN)
+	elif k==KEY_Q or b==JOY_BUTTON_LEFT_SHOULDER:cycle(-1)
+	elif k==KEY_E or b==JOY_BUTTON_RIGHT_SHOULDER:cycle(1)
+	elif k==KEY_R or b==JOY_BUTTON_X:turn()
+	elif k==KEY_F or b==JOY_BUTTON_Y:grab()
+	elif k==KEY_C or b==JOY_BUTTON_RIGHT_STICK:dye()
+	elif k==KEY_Z or b==JOY_BUTTON_LEFT_STICK:revert()
+	elif k==KEY_DELETE or b==JOY_BUTTON_BACK:erase()
+	elif k in [KEY_ENTER,KEY_SPACE] or b==JOY_BUTTON_A:commit()
+	elif k==KEY_ESCAPE or b in [JOY_BUTTON_B,JOY_BUTTON_START]:back()
+	else:return false
+	return true

@@ -10,12 +10,13 @@ var actors:={}
 var routes:Array[Dictionary]=[]
 var mode:="Public"
 var endpoint:=""
+var clan_key:=""
 var mode_button:Button
 var settings:=ConfigFile.new()
 const PATH:="user://world-visibility.cfg"
 
 func _ready() -> void:
-	if FileAccess.file_exists(PATH) and settings.load(PATH)==OK:
+	if clan_key=="" and FileAccess.file_exists(PATH) and settings.load(PATH)==OK:
 		var stored= settings.get_value("bazaar","visibility")
 		if stored in Session.MODES:mode=stored
 	if population:
@@ -28,7 +29,7 @@ func _ready() -> void:
 	session.restore_world=_restore
 	add_child(figures)
 	add_child(session)
-	mode_button.pressed.connect(cycle_mode)
+	if clan_key=="":mode_button.pressed.connect(cycle_mode)
 
 func cycle_mode() -> void:
 	mode=Session.MODES[(Session.MODES.find(mode)+1)%Session.MODES.size()]
@@ -38,7 +39,7 @@ func cycle_mode() -> void:
 
 func use_endpoint(path:String) -> void:
 	endpoint=path
-	session.select_world("bazaar.festival" if population else "bazaar.mika-island",mode,path)
+	session.select_world(clan_key if clan_key!="" else "bazaar.festival" if population else "bazaar.mika-island",mode,path)
 
 func _pose() -> Array:
 	var p:=visitor.position
@@ -94,7 +95,8 @@ func _restore(snapshot:Dictionary) -> bool:
 func _process(delta:float) -> void:
 	var count:=session.poses.size()+1
 	var detail:=("%d here"%count) if count>1 else session.status
-	mode_button.text=mode if mode=="Solo" else mode+"  ·  "+detail
+	if clan_key!="" and detail in ["Transport missing","Offline","Update required"]:detail="Plan sync only"
+	mode_button.text=detail if clan_key!="" else mode if mode=="Solo" else mode+"  ·  "+detail
 	if population:
 		population.shared_guests=session.poses if session.is_host() else {}
 		population.follow_routes=session.linked and not session.is_host()

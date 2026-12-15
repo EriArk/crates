@@ -33,8 +33,14 @@ func _ready() -> void:
 			var island:=arg=="--world=island"
 			location="Mika’s Island" if island else "Ren’s Observatory"
 			picture="res://assets/transit/arrival-island.jpg" if island else "res://assets/transit/arrival-station.jpg"
+	var target:=GAME
+	if destination=="Bazaar" and "--clan" in OS.get_cmdline_user_args():
+		destination="Clan Bazaar"
+		location="Private grounds"
+		picture="res://assets/transit/arrival-station.jpg"
+		target="res://clan.tscn"
 	_begin_flight()
-	if loader.start(ResourceLoader.load.bind(GAME))!=OK:_load_error()
+	if loader.start(ResourceLoader.load.bind(target))!=OK:_load_error()
 
 func _begin_flight() -> void:
 	arrival_generation+=1
