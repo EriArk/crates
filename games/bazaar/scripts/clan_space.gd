@@ -10,6 +10,8 @@ var scenery
 var districts:Node3D
 var workers
 var near_crew:=false
+var near_receiver:=false
+var storage=preload("clan_storage.gd").new(self)
 var settlement=preload("clan_settlement.gd").new(self)
 var walker
 var visit
@@ -66,6 +68,7 @@ func _ready() -> void:
 	feedback.add_theme_stylebox_override("normal",Deck.frame(Deck.BG,Deck.LINE))
 	feedback.hide()
 	layer.add_child(cue)
+	cue.used.connect(func(_key):sit())
 	add_child(client)
 	client.unavailable.connect(disconnected)
 	client.rejected.connect(reject)
@@ -104,6 +107,7 @@ func tell(txt:="") -> void:
 
 func card(where:String,title:String,icon:="user") -> void:
 	page=where
+	cue.clear_world()
 	backdrop.visible=clan.is_empty()
 	if backdrop.visible:backdrop.texture=ISLAND
 	if walker:walker.set_controls(false)
@@ -133,7 +137,7 @@ func reconnect() -> void:
 func drop_world() -> void:
 	if editor:editor.queue_free();editor=null
 	if ground:ground.queue_free()
-	scenery=null;districts=null;workers=null;near_crew=false;ground=null;walker=null;kit=null;visit=null;bench=null
+	storage.personal={};near_receiver=false;scenery=null;districts=null;workers=null;near_crew=false;ground=null;walker=null;kit=null;visit=null;bench=null
 	models.clear();presence.hide();clan={};plan=Plan.new();crew=[];role="";pending_change=""
 
 func disconnected(reason:String) -> void:
@@ -221,7 +225,9 @@ func menu() -> void:
 		var tools:=settlement.row()
 		if role in ["owner","builder"]:button(tools,"Build",func():build(current_slot()),"work",Deck.GOLD)
 		button(tools,"Territory",settlement.districts,"chart")
-		button(stack,"Crew & projects",settlement.industry,"assigned",Deck.LILAC)
+		var work:=settlement.row()
+		button(work,"Crew & projects",settlement.industry,"assigned",Deck.LILAC)
+		if clan.has("supplies"):button(work,"Clan storage",storage.stores,"cargo",Deck.GOLD)
 	elif role in ["owner","builder"]:button(stack,"Build",build,"work",Deck.GOLD)
 	button(stack,"Members",roster,"user")
 	if role=="owner":button(stack,"New invitation",ask.bind("invite"),"ticket")
@@ -261,8 +267,9 @@ func confirm_change(op:String,target:String,title:String) -> void:
 func save_plan(rows:Array,op:String,sites:Array,vista:=-1,project:="") -> void:
 	if client.action!="":tell("Syncing… Try again shortly.");return
 	var args:={"objects":rows,"revision":str(clan.revision).trim_suffix(".0")}
+	if clan.has("facilities"):args.facilities=true
 	if clan.has("sites"):
-		args.merge({"sites":sites,"vista":clan.vista if vista<0 else vista,"project":project})
+		args.merge({"sites":sites,"vista":int(clan.vista) if vista<0 else vista,"project":project})
 	pending_change=op
 	ask("save",args)
 
@@ -273,7 +280,14 @@ func ask(op:String,args:={}) -> void:
 	client.ask(op,args)
 
 func reject(code:String) -> void:
-	resolved=true;pending_change=""
+	resolved=true
+	var request:=pending_change
+	pending_change=""
+	if request in ["donate","process","study"] and code not in ["clan_changed","clan_forbidden","sign_in_required","unauthorized","backend_unavailable"]:
+		storage.personal={}
+		storage.stores()
+		tell("Stock changed. Check the current amounts." if code in ["stock_changed","inventory_changed","resource_unavailable"] else code.replace("_"," ").capitalize())
+		client.ask("status");return
 	if code in ["clan_changed","clan_forbidden","layout_changed"]:
 		if editor:editor.finish()
 		tell("Space changed. Loading the current plan…")
@@ -291,12 +305,13 @@ func receive(op:String,data:Dictionary) -> void:
 	var changed:bool=fresh or str(clan.revision)!=str(data.clan.revision)
 	var landscape:bool=fresh or clan.get("vista",0)!=data.clan.get("vista",0)
 	var redraw_sites:bool=landscape or clan.get("sites")!=data.clan.get("sites")
+	var stock_changed:bool=clan.get("cargo_version")!=data.clan.get("cargo_version")
 	var update_kind:=pending_change
 	var permissions:bool=role!=data.role
 	var roster_changed:bool=crew!=data.members
 	if changed:
 		var before:=plan.rows
-		if not plan.restore(data.clan.layout+data.clan.get("annex",[]),data.clan.terrain,data.clan.get("sites",[0,0,0,0])):
+		if not plan.restore(data.clan.layout+data.clan.get("annex",[])+data.clan.get("facilities",[]),data.clan.terrain,data.clan.get("sites",[0,0,0,0])):
 			disconnected("This layout requires a newer client.");return
 		if op=="save" and pending_change=="undo":plan.history.pop_back()
 		elif op=="save" and update_kind=="edit":
@@ -310,6 +325,23 @@ func receive(op:String,data:Dictionary) -> void:
 	if changed:render_plan()
 	if fresh or permissions:
 		menu();return
+	if data.has("inventory") and (page=="receiver" or update_kind=="donate"):
+		if not storage.near():storage.close();return
+		storage.personal=data.inventory
+		storage.inventory()
+		if update_kind=="donate":tell("Delivered to shared clan storage")
+		return
+	if page in storage.PAGES and (op=="status" or op=="save"):
+		if page=="research":
+			if op=="save":storage.research();tell("Research complete")
+			else:storage.refresh()
+		elif page=="stores" or update_kind=="process":
+			if op=="save" or changed:storage.stores()
+			else:storage.refresh()
+			if update_kind=="process":tell("Production complete")
+		elif stock_changed or changed:
+			storage.stores();tell("Clan stock changed. Review before confirming.")
+		return
 	if op=="invite":
 		card("invite","One-use invitation","ticket")
 		label_in(stack,data.invite,39,Deck.GOLD)
@@ -398,6 +430,7 @@ func build(slot:=-1,job:="") -> void:
 
 func sit() -> void:
 	if walker.seated:walker.stand()
+	elif near_receiver:storage.open()
 	elif near_crew:settlement.industry()
 	elif is_instance_valid(bench):walker.sit(bench.global_position+Vector3.UP*.51,bench.rotation.y)
 
@@ -416,6 +449,12 @@ func _process(delta:float) -> void:
 	for actor in workers.residents:
 		if actor.node.global_position.distance_to(walker.position)<2.9:
 			near_crew=true;break
+	near_receiver=storage.near()
+	if near_receiver and not walker.seated:
+		cue.present("intake","Resource receiver",walker.camera,storage.receipt_at,walker.position+Vector3.UP*1.5,cue.action_symbol())
+		sit_button.hide()
+		return
+	cue.clear_world()
 	sit_button.visible=walker.seated or bench!=null or near_crew
 	sit_button.text="Stand" if walker.seated else ("Crew & projects" if near_crew else "Sit")
 
@@ -424,14 +463,17 @@ func _input(event:InputEvent) -> void:
 	if event.is_echo() and (page!="build" or not event is InputEventKey or event.keycode not in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_W,KEY_A,KEY_S,KEY_D]):return
 	var key:int=event.keycode if event is InputEventKey else KEY_NONE
 	var pad:int=event.button_index if event is InputEventJoypadButton else -1
+	if client.action=="save" and page in storage.PAGES:
+		get_viewport().set_input_as_handled();return
 	if page=="build":
 		if editor.handle(event,key,pad):get_viewport().set_input_as_handled()
 		return
-	if page=="walk" and (key in [KEY_E,KEY_F] or cue.physical_face(pad)==JOY_BUTTON_X) and sit_button.visible:sit()
+	if page=="walk" and (key in [KEY_E,KEY_F] or cue.physical_face(pad)==JOY_BUTTON_X) and (near_receiver or sit_button.visible):sit()
 	elif page=="walk" and (key==KEY_TAB or pad==JOY_BUTTON_START or key==KEY_ESCAPE or pad==JOY_BUTTON_B):menu()
 	elif page!="walk" and (key==KEY_ESCAPE or pad==JOY_BUTTON_B):
 		match page:
 			"menu":walk()
+			"receiver","amount","stores","research":storage.back()
 			"socket","view":settlement.districts()
 			"create","join":welcome()
 			"welcome","retry","loading":depart()

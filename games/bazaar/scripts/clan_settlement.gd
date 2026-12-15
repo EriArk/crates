@@ -89,9 +89,21 @@ func industry() -> void:
 		text.custom_minimum_size.x=242
 		readouts.append([text,total])
 	var period:int=int(host.clan.industry.per_unit)
-	if int(host.clan.projects)&2:period/=2
-	host.label_in(host.stack,"%d / 12 crew    ·    1 unit per %d min %02d s each"%[count,period/60,period%60],14,Deck.AQUA)
+	if (int(host.clan.projects)&8) and host.plan.count_key("quarters"):period/=3
+	elif int(host.clan.projects)&2:period/=2
+	host.label_in(host.stack,"%d / %d crew    ·    1 unit per %d min %02d s each"%[count,host.plan.crew_limit(),period/60,period%60],14,Deck.AQUA)
 	host.label_in(host.stack,"Place a workplace to bring in a resident.\nThe crew works offline until storage is full.",15)
+	if host.clan.has("supplies"):
+		if editable():
+			var builds:=row()
+			host.button(builds,"Receiver",host.build.bind(host.current_slot(),"receiver"),"cargo")
+			host.button(builds,"Quarters   +2",host.build.bind(host.current_slot(),"quarters"),"life")
+			host.label_in(host.stack,"Two berths per module   ·   up to 16 crew.",14)
+		var tools:=row()
+		host.button(tools,"Clan storage",host.storage.stores,"bag",Deck.GOLD)
+		host.button(tools,"Research",host.storage.research,"scan",Deck.LILAC)
+		host.button(host.stack,"Back",host.menu,"back")
+		refresh();return
 	for info in [["transit","Transit link","Travel directly to a connected site",1,1,"jump"],["automation","Automation","Double production and research speed",4,3,"modules"]]:
 		var b:Button=host.button(host.stack,info[1],fund.bind(info[0]),info[5])
 		host.label_in(host.stack,info[2],14)

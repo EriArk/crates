@@ -128,6 +128,7 @@ func commit() -> void:
 
 func erase() -> void:
 	if held<0:return
+	if not host.plan.may_remove(held):host.tell("These berths are occupied. Remove a workplace first.");return
 	var next:Array=host.plan.rows.duplicate();next.remove_at(held);save(next)
 
 func revert() -> void:

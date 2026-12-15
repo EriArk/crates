@@ -318,6 +318,8 @@ func floor_piece(key:String) -> void:
 func craft(key:String) -> void:
 	match key:
 		"shop","lab":workplace(key=="lab")
+		"receiver":receiver()
+		"quarters":quarters()
 		"hall","gallery":house(key)
 		"wall","gate":portal(key)
 		"cloth","food","games":kiosk(key)
@@ -424,3 +426,67 @@ func workplace(science:bool) -> void:
 			var v:=Vector3(.42+i*.54,1.25,-.85)
 			shell(v,Vector3(.49,.59,.5),STEEL)
 			box(v+Vector3.BACK*.26,Vector3(.33,.08,.02),AMBER)
+
+func receiver() -> void:
+	var face:=Basis(Vector3.RIGHT,PI*.5)
+	shell(Vector3(0,.12,0),Vector3(2.95,.24,1.96),INK)
+	shell(Vector3(0,.74,-.18),Vector3(2.66,1.31,1.48),PEARL)
+	shell(Vector3(0,1.35,-.17),Vector3(2.79,.14,1.5),paint)
+	shell(Vector3(0,.87,.56),Vector3(1.94,.25,.78),RUBBER,face)
+	shell(Vector3(0,.88,.695),Vector3(1.68,.04,.51),INK,face)
+	for i in 7:
+		var x:=(i-3)*.20
+		rod(Vector3(x,.685,.69),Vector3(x,.685,.97),.144,STEEL)
+	shell(Vector3(0,.535,.79),Vector3(1.88,.16,.39),paint)
+	box(Vector3(0,.54,.991),Vector3(1.34,.031,.018),LIGHT)
+	for s:float in SIDES:
+		shell(Vector3(s*1.21,.81,.61),Vector3(.34,1.25,.33),STEEL)
+		for j in 4:box(Vector3(s*1.21,.65+j*.14,.78),Vector3(.21,.064,.031),AMBER if j==3 else LIGHT)
+		for z in [-.64,.24]:
+			shell(Vector3(s*1.33,.73,z),Vector3(.26,1.27,.26),paint)
+	shell(Vector3(0,1.91,-.46),Vector3(1.94,.32,1.29),STEEL,face)
+	shell(Vector3(0,1.94,-.28),Vector3(1.73,.07,1.11),GLASS,face)
+	box(Vector3(0,2.17,-.23),Vector3(.11,.38,.02),ICE)
+	for s:float in SIDES:
+		box(Vector3(.136*s,1.993,-.228),Vector3(.39,.10,.025),ICE,Basis(Vector3.BACK,.74*s))
+		box(Vector3(.44*s,1.75,-.228),Vector3(.07,.25,.025),LIGHT)
+	box(Vector3(0,1.65,-.228),Vector3(.92,.073,.026),LIGHT)
+	for i in 3:
+		box(Vector3(0,1.422,.01+i*.18),Vector3(1.59,.017,.05),LIGHT if i==0 else INK)
+	boxes.append([Vector3(0,.72,0),Vector3(2.84,1.44,1.94)])
+	boxes.append([Vector3(0,1.94,-.45),Vector3(1.94,1.2,.34)])
+
+func quarters() -> void:
+	# Two bunks with individual lockers, reading lights and a walk-in centre aisle.
+	var face:=Basis(Vector3.RIGHT,PI*.5)
+	shell(Vector3(0,1.40,-1.74),Vector3(5.84,.36,2.8),RUBBER,face)
+	shell(Vector3(0,1.53,-1.53),Vector3(1.38,.15,2.2),GLASS,face)
+	for z in [-1.35,1.42]:
+		shell(Vector3(0,2.74,z),Vector3(5.93,.34,.38),PEARL)
+		box(Vector3(0,2.56,z),Vector3(4.69,.048,.21),AMBER)
+	shell(Vector3(0,2.94,-.17),Vector3(5.94,.21,3.64),paint)
+	for s:float in SIDES:
+		var x:=s*1.91
+		shell(Vector3(s*2.77,1.34,-.11),Vector3(.32,2.68,3.5),STEEL)
+		shell(Vector3(x,.27,-.29),Vector3(1.66,.54,2.98),PEARL)
+		shell(Vector3(x,.59,-.32),Vector3(1.58,.24,2.63),"f8ecd2")
+		shell(Vector3(x,.728,.13),Vector3(1.65,.21,1.71),paint)
+		for n in 3:box(Vector3(x,.837,.37+n*.14),Vector3(1.54,.015,.057),PEARL)
+		shell(Vector3(x,.83,-1.07),Vector3(1.25,.28,.54),PEARL)
+		shell(Vector3(x,1.55,-1.5),Vector3(1.49,.15,1.13),"995f42",face)
+		shell(Vector3(x,1.98,-1.32),Vector3(1.16,.14,.32),AMBER)
+		shell(Vector3(s*2.55,1.22,1.37),Vector3(.63,2.52,.68),paint)
+		for y in [.7,1.78]:
+			shell(Vector3(s*2.55,y,1.71),Vector3(.51,.08,.94),RUBBER,face)
+			box(Vector3(s*2.55,y+.26,1.77),Vector3(.25,.047,.03),LIGHT)
+		shell(Vector3(x,3.085,-.24),Vector3(1.44,.13,2.3),STEEL)
+		for j in 7:box(Vector3(x,3.16,-1.+j*.25),Vector3(1.19,.07,.12),TRIM)
+		boxes.append([Vector3(s*1.99,.42,-.24),Vector3(1.8,.84,2.89)])
+		boxes.append([Vector3(s*2.75,1.35,0),Vector3(.41,2.7,3.46)])
+		boxes.append([Vector3(s*2.55,1.23,1.37),Vector3(.67,2.46,.73)])
+	shell(Vector3(0,2.74,1.62),Vector3(1.73,.16,.52),INK,face)
+	for x in [-.29,.29]:
+		box(Vector3(x,2.7,1.72),Vector3(.43,.11,.017),AMBER)
+		box(Vector3(x-.15,2.815,1.72),Vector3(.115,.09,.017),ICE)
+	boxes.append([Vector3(0,1.36,-1.71),Vector3(5.84,2.72,.42)])
+	boxes.append([Vector3(0,2.79,-.14),Vector3(5.9,.33,3.56)])
