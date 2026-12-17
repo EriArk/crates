@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
 ## A clan is its own world. No public counters, rent, festival or Egregore coordinates.
+signal return_requested
+# An embedded visit shares the live game window and SDK endpoint. The Crate
+# still owns its window when launched directly from OctoFox.
+var embedded:=false
 const Deck=preload("res://addons/traineros/deck_ui.gd")
 const Plan=preload("ground_plan.gd")
 var client=preload("clan_client.gd").new()
@@ -58,6 +62,7 @@ var closing:=false
 var cue=preload("market_cue.gd").new()
 
 func _ready() -> void:
+	if embedded:ship=true
 	add_child(layer)
 	layer.add_child(backdrop)
 	backdrop.texture=ISLAND
@@ -125,7 +130,9 @@ func card(where:String,title:String,icon:="user") -> void:
 	if walker:walker.set_controls(false)
 	bar.hide();overlay.show();tell()
 	for n in stack.get_children():stack.remove_child(n);n.queue_free()
-	label_in(stack,"CLAN BAZAAR    /    PRIVATE SPACE",13,Deck.AQUA)
+	var orbital:bool=clan.get("terrain","")=="station"
+	var caption:="ORBITAL STATION" if orbital else ("ISLAND" if not clan.is_empty() else "PRIVATE SPACE")
+	label_in(stack,"CLAN BAZAAR    /    "+caption,13,Deck.LILAC if orbital else Deck.AQUA)
 	var head:=label_in(stack,title,25,Deck.INK)
 	head.custom_minimum_size.x=388;head.clip_text=true;head.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	Deck.heading(head,icon)
@@ -139,7 +146,8 @@ func depart() -> void:
 	if client.action=="save":tell("Finishing your edit…");return
 	closing=true
 	if visit:await visit.leave()
-	get_tree().quit()
+	if embedded:return_requested.emit()
+	else:get_tree().quit()
 
 func reconnect() -> void:
 	card("loading","Opening private channel…","radio")
@@ -387,7 +395,9 @@ func open_world() -> void:
 	kit=preload("ground_lagoon.gd").new() if clan.terrain=="island" else preload("ground_kit.gd").new()
 	ground.add_child(kit)
 	kit.position.y=1.46 if clan.terrain=="island" else 0.
-	walker=preload("walker.gd").new();ground.add_child(walker)
+	walker=preload("walker.gd").new()
+	walker.client.endpoint_override=client.endpoint_override
+	ground.add_child(walker)
 	walker.spawn_point=Vector3(0,kit.position.y+.28,plan.spawn.y)
 	respawn()
 	visit=preload("island_visit.gd").new()
@@ -495,10 +505,14 @@ func _process(delta:float) -> void:
 	sit_button.text="Stand" if walker.seated else ("Crew & projects" if near_crew else "Sit")
 
 func _input(event:InputEvent) -> void:
-	if riding or locked or not event.is_pressed():return
+	if closing or riding or locked or not event.is_pressed():return
 	if event.is_echo() and (page!="build" or not event is InputEventKey or event.keycode not in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_W,KEY_A,KEY_S,KEY_D]):return
 	var key:int=event.keycode if event is InputEventKey else KEY_NONE
 	var pad:int=event.button_index if event is InputEventJoypadButton else -1
+	if embedded and pad>=0:
+		# Normalize the game's configured accept and cancel positions for the builder.
+		if event.is_action("ui_cancel"):pad=JOY_BUTTON_B
+		elif event.is_action("ui_accept"):pad=JOY_BUTTON_A
 	if client.action=="save" and page in storage.PAGES:
 		get_viewport().set_input_as_handled();return
 	if page=="build":

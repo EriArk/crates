@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
+const Goods=preload("clan_goods.gd")
 const Plan=preload("ground_plan.gd")
 const Deck=preload("res://addons/traineros/deck_ui.gd")
 const ISLES:=["Open water","Palm cay","Copper reef","Violet shoal"]
@@ -75,24 +76,30 @@ func industry() -> void:
 	host.card("industry","Crew & projects","assigned")
 	readouts=[];projects=[]
 	var count:int=0
+	var plants:=row()
 	for n in 2:
 		var key:String=Plan.JOBS[n]
-		var total:=0
-		for entry in host.plan.rows:
-			if entry[0]==key:total+=1
+		var total:int=host.plan.count_key(key)
 		count+=total
-		var line:=row()
-		var b:Button=host.button(line,["Workshop","Lab"][n],host.build.bind(host.current_slot(),key),["work","scan"][n],Deck.GOLD if not n else Deck.LILAC)
-		b.disabled=not editable();b.custom_minimum_size.x=155
-		var text:Label=host.label_in(line,"",15,Deck.INK)
-		text.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		text.custom_minimum_size.x=242
-		readouts.append([text,total])
+		var tone:=Deck.LILAC if n else Deck.GOLD
+		var title:="Lab" if n else "Workshop"
+		var tile:=Goods.card(plants,host.build.bind(host.current_slot(),key),"Build "+title,Vector2(312,146),tone)
+		tile.button.disabled=not editable()
+		var workers:=Goods.heading(tile.content,title,"scan" if n else "work",tone)
+		workers.text="%d crew"%total
+		var goods:=Goods.row(tile.content,12)
+		Goods.picture(goods,"data" if n else "parts",53)
+		var text:=Goods.text(goods,"",19,Deck.INK)
+		var meter:=ProgressBar.new();tile.content.add_child(meter)
+		meter.custom_minimum_size.y=10;meter.show_percentage=false
+		meter.mouse_filter=Control.MOUSE_FILTER_IGNORE;Deck.meter(meter,tone)
+		var status:=Goods.text(tile.content,"",14,tone)
+		readouts.append({"stock":text,"count":total,"meter":meter,"status":status})
 	var period:int=int(host.clan.industry.per_unit)
 	if (int(host.clan.projects)&8) and host.plan.count_key("quarters"):period/=3
 	elif int(host.clan.projects)&2:period/=2
 	host.label_in(host.stack,"%d / %d crew    ·    1 unit per %d min %02d s each"%[count,host.plan.crew_limit(),period/60,period%60],14,Deck.AQUA)
-	host.label_in(host.stack,"Place a workplace to bring in a resident.\nThe crew works offline until storage is full.",15)
+	host.label_in(host.stack,"Each workplace brings one resident. Production continues offline until full.",15)
 	if host.clan.has("supplies"):
 		if editable():
 			var builds:=row()
@@ -117,9 +124,13 @@ func refresh() -> void:
 	var data:=int(stock.lab)/int(stock.per_unit)
 	for i in 2:
 		var earned:=int(stock[Plan.JOBS[i]])
-		var count:int=readouts[i][1]
-		var progress:="Full" if earned>=stock.cap else "%d%%"%[100*(earned%int(stock.per_unit))/int(stock.per_unit)] if count else "—"
-		readouts[i][0].text="%d %s   ·   %d %s   ·   %s"%[count,(["tech","scientist"] if count==1 else ["techs","scientists"])[i],[parts,data][i],("part" if parts==1 else "parts") if not i else "data",progress]
+		var count:int=readouts[i].count
+		var full:bool=earned>=stock.cap
+		var progress:=100 if full else 100*(earned%int(stock.per_unit))/int(stock.per_unit)
+		readouts[i].meter.value=progress
+		readouts[i].stock.text="%d / %d  %s"%[[parts,data][i],int(stock.cap)/int(stock.per_unit),"Data" if i else "Parts"]
+		var hint:="Storage full" if full else ("Next unit   %d%%"%progress if count else "No workplace")
+		readouts[i].status.text=hint+("    ·    + Build" if editable() else "")
 	for i in projects.size():
 		var b:Button=projects[i][0]
 		var info:Array=projects[i][1]

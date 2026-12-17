@@ -77,3 +77,28 @@ static func recipe_item(line:HBoxContainer,key:String,output:=false) -> void:
 	v.custom_minimum_size.x=102
 	picture(v,key,80)
 	text(v,key.capitalize(),16,Deck.GOLD if output else Deck.INK)
+
+# Only the outer button takes focus and pointer events. The illustrated
+# content is laid out by containers so costs can grow to their server cap.
+static func card(parent:Control,fn:Callable,caption:String,extent:Vector2,tone:Color) -> Dictionary:
+	var button:=Button.new();parent.add_child(button)
+	Deck.button(button,"",tone,3)
+	button.custom_minimum_size=extent
+	button.accessibility_name=caption
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.pressed.connect(fn)
+	var v:=VBoxContainer.new();button.add_child(v)
+	v.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left=12;v.offset_right=-12;v.offset_top=6;v.offset_bottom=-6
+	v.alignment=BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation",4)
+	return {"button":button,"content":v}
+
+static func heading(v:Control,caption:String,icon:String,tone:Color) -> Label:
+	var line:=row(v)
+	var title:=text(line,caption,18,tone)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	Deck.heading(title,icon,tone,22)
+	return text(line,"",14)

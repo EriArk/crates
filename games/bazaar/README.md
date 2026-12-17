@@ -215,3 +215,13 @@ The [first square report](docs/FIRST_SQUARE.md) is historical version 0.0.1.
 The Egregore loading flight uses the OctoFox Ship Studio hull, drive exhaust and
 sky from revision `37b4572e`. Steer with the left stick or arrow keys. The
 arrival artwork is captured in this game.
+
+### Embedded clan visit
+
+Egregore mounts the same clan scene in an isolated world. Set `embedded`
+and the SDK endpoint before adding it to the viewport. Connect
+`return_requested` to restore the ship after peer shutdown. The scene
+retains its ordinary standalone exit when launched directly. The public
+square and private clan still use different world keys. Test the workroom,
+project dependencies, resource costs and return guard with
+`godot --headless --path games/bazaar -s res://tests/clan_stations.gd`.

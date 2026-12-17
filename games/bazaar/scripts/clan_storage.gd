@@ -67,6 +67,8 @@ func stores() -> void:
 		Goods.picture(tile.lower,icon,22)
 		Goods.text(tile.lower,"→",17,Deck.AQUA)
 		Goods.picture(tile.lower,"frame" if ore(key) else "biogel",27)
+		tile.state=Goods.text(tile.icon.get_parent(),"",13)
+		tile.button.custom_minimum_size.y=192
 		entries.append(tile)
 	var hint:="Choose a resource to process" if editable() else "Builders manage production"
 	if not entries.is_empty() and editable():
@@ -113,25 +115,21 @@ func research() -> void:
 	host.card("research","Clan research","scan")
 	headline=Goods.balances(host.stack)
 	entries=[]
-	for info in [["transit",1,"Transit link","jump"],["freight",4,"Freight hub","cargo"],["automation",2,"Automation","work"],["shifts",8,"Shift rotation","clock"]]:
-		var basic:bool=info[1]<=2
-		var fn:Callable=host.settlement.fund.bind(info[0]) if basic else send.bind("study",info[0],1)
-		var b:Button=host.button(host.stack,"",fn,info[3],Deck.AQUA if basic else Deck.LILAC)
-		var desc:Label=host.label_in(host.stack,"",14)
-		var costs:=Goods.row(b,6)
-		costs.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		costs.offset_right=-14;costs.offset_left=42
-		costs.alignment=BoxContainer.ALIGNMENT_END
-		var title:=Goods.text(costs,info[2],17)
-		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var label:=Goods.text(costs,"",15,Deck.AQUA)
-		var chips:=Goods.row(costs,5)
-		chips.custom_minimum_size.x=120
-		for key in (["frame","biogel"] if not basic else ["parts","data"]):
-			Goods.picture(chips,key,25)
-			Goods.text(chips,"",16)
-		entries.append([b,info,desc,label,chips])
+	for branch in [[["transit",1,"Transit link","jump"],["freight",4,"Freight hub","cargo"]],[["automation",2,"Automation","work"],["shifts",8,"Shift rotation","clock"]]]:
+		var line:=Goods.row(host.stack,6)
+		for info in branch:
+			var basic:bool=info[1]<=2
+			if not basic:Goods.text(line,"→",26,Deck.AQUA)
+			var fn:Callable=host.settlement.fund.bind(info[0]) if basic else send.bind("study",info[0],1)
+			var tone:=Deck.AQUA if basic else Deck.LILAC
+			var tile:=Goods.card(line,fn,info[2],Vector2(330,113),tone)
+			var state:=Goods.heading(tile.content,info[2],info[3],tone)
+			var desc:=Goods.text(tile.content,"",14,Deck.MUTED)
+			var chips:=Goods.row(tile.content,10)
+			for key in (["frame","biogel"] if not basic else ["parts","data"]):
+				Goods.picture(chips,key,30)
+				Goods.text(chips,"",16)
+			entries.append({"button":tile.button,"info":info,"effect":desc,"state":state,"cost":chips})
 	var line:HBoxContainer=host.settlement.row()
 	host.button(line,"Back",host.settlement.industry,"back")
 	host.button(line,"Clan storage",stores,"cargo")
@@ -151,11 +149,19 @@ func refresh() -> void:
 			var result:="frame" if ore(key) else "biogel"
 			var station:="shop" if ore(key) else "lab"
 			tile.count.text="× %d"%stock(key)
-			tile.button.disabled=not editable() or not stock(key) or not host.plan.count_key(station) or not budget(station) or stock(result)>=host.clan.capacity
+			var reason:=""
+			if not editable():reason="View only"
+			elif not stock(key):reason="No stock"
+			elif not host.plan.count_key(station):reason="Needs shop" if ore(key) else "Needs lab"
+			elif not budget(station):reason="Needs parts" if ore(key) else "Needs data"
+			elif stock(result)>=host.clan.capacity:reason="Output full"
+			tile.button.disabled=reason!=""
+			tile.state.text=reason if reason else "Process"
+			tile.state.add_theme_color_override("font_color",Deck.MUTED if reason else Deck.AQUA)
 			tile.icon.modulate=Color(.61,.67,.7,.72) if not stock(key) else Color.WHITE
 	elif host.page=="research":
 		for pair in entries:
-			var info:Array=pair[1]
+			var info:Array=pair.info
 			var done:bool=bool(flags&info[1])
 			var advanced:bool=info[1]>2
 			var missing:=""
@@ -174,18 +180,19 @@ func refresh() -> void:
 					if not (flags&1):missing="Transit link"
 					ready=frames>=2 and gel>=1
 				"shifts":
-					cost=[1,2];effect="Triple speed while crew quarters are built"
+					cost=[1,2];effect="Triple speed with crew quarters"
 					if not (flags&2):missing="Automation"
 					ready=frames>=1 and gel>=2
 			if advanced and not missing and not host.plan.count_key("lab"):missing="Lab"
-			pair[3].text="Complete" if done else ("Needs "+missing if missing else "")
-			pair[4].visible=not done
+			pair.state.text="Complete" if done else ("Needs "+missing if missing else ("Fund" if ready and editable() else ""))
+			pair.state.add_theme_color_override("font_color",Deck.AQUA if done else (Deck.ROSE if missing else Deck.GOLD))
+			pair.cost.visible=not done
 			for i in 2:
-				var need:Label=pair[4].get_child(1+i*2)
-				need.text=str(cost[i])
+				var need:Label=pair.cost.get_child(1+i*2)
+				need.text="%d / %d"%[([frames,gel] if advanced else [parts,data])[i],cost[i]]
 				need.modulate=Deck.AQUA if ([frames,gel] if advanced else [parts,data])[i]>=cost[i] else Deck.ROSE
-			pair[0].disabled=done or not editable() or not missing.is_empty() or not ready
-			pair[2].text=("     ↳   " if advanced else "")+effect
+			pair.button.disabled=done or not editable() or not missing.is_empty() or not ready
+			pair.effect.text=effect
 
 func amount(mode:String,key:String) -> void:
 	var giving:=mode=="donate"
@@ -227,7 +234,7 @@ func adjust(step:int) -> void:
 		submit.text="Donate %d to clan"%units
 	else:
 		var target:="frame" if ore(selected) else "biogel"
-		after.text="After    ·    %d %s     ·     %d %s"%[stock(selected)-units,selected,stock(target)+units,target]
+		after.text="After    ·    %d %s    ·    %d %s    ·    %d %s"%[stock(selected)-units,selected,budget("shop" if ore(selected) else "lab")-units,"parts" if ore(selected) else "data",stock(target)+units,target]
 		submit.text="Produce %d"%units
 
 func cancel_amount() -> void:
