@@ -1,5 +1,15 @@
 # Bazaar — Festival market
 
+**Market wares** shows a shelf of offers. Focus a card for the full quote.
+Open **My goods** to change a price or withdraw a listing. The rental office
+adds the keeper's fee to the stall price before the keeper selection.
+Use **Resolve payment** to check an outstanding receipt before buying again.
+
+The clan dashboard links to the member roster, territory, storage and projects.
+Select a member to inspect their role. Owners can manage access there.
+**Territory** shows the four bridge directions, attached sites and the current
+position. The travel actions require the corresponding research.
+
 Follow **Sky wheel** near the south end of the market to the pier. Use the
 platform to board, look around with the usual camera controls, and leave
 at any time. After one lap you step back onto the pier. **Market stalls**

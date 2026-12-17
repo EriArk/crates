@@ -1,38 +1,43 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Button
-## One focus stop per offer. The whole row is also a touch target.
-const INK := Color("192e32")
-const GOLD := Color("f2c87b")
-var face: Texture2D
-var item_title := ""
-var game := ""
-var price := ""
-var inspected := false:
+## The product plate is a single native focus stop for keyboard, pad and touch.
+const Deck=preload("res://addons/traineros/deck_ui.gd")
+var face:Texture2D
+var item_title:=""
+var game:=""
+var price:=""
+var condition:=""
+var inspected:=false:
 	set(value):
 		inspected=value
 		queue_redraw()
 
-func _ready() -> void:
-	flat=true
-	custom_minimum_size=Vector2(0,64)
+func _ready()->void:
+	flat=true;focus_mode=FOCUS_ALL
+	custom_minimum_size=Vector2(0,167)
 	size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	focus_entered.connect(queue_redraw)
-	focus_exited.connect(queue_redraw)
-	mouse_entered.connect(queue_redraw)
-	mouse_exited.connect(queue_redraw)
+	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	for state in ["normal","hover","pressed","focus","hover_pressed"]:
+		add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	for signal_source in [focus_entered,focus_exited,mouse_entered,mouse_exited]:signal_source.connect(queue_redraw)
 
-func _draw() -> void:
-	var bounds := Rect2(Vector2.ZERO,size)
-	var active := has_focus() or inspected
-	draw_rect(bounds,Color("385453") if active else INK)
-	draw_rect(Rect2(0,0,4,size.y),GOLD if active else Color("537170"))
-	if has_focus():draw_rect(bounds.grow(-1),GOLD,false,2)
-	var well := Rect2(12,10,44,44)
-	draw_rect(well,Color("15272c"))
-	if face:draw_texture_rect(face,well.grow(-7),false)
-	var font := get_theme_default_font()
-	var price_width := font.get_string_size(price,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+12
-	var available := maxf(8,size.x-68-price_width-10)
-	draw_string(font,Vector2(66,28),item_title,HORIZONTAL_ALIGNMENT_LEFT,available,18,Color("fff2dc"))
-	draw_string(font,Vector2(66,49),game,HORIZONTAL_ALIGNMENT_LEFT,maxf(8,size.x-80),13,Color("c2d1cb"))
-	draw_string(font,Vector2(size.x-price_width-6,29),price,HORIZONTAL_ALIGNMENT_RIGHT,price_width,16,GOLD)
+func caption(title:String,y:float,px:int,ink:Color):
+	var font:=get_theme_default_font()
+	while px>13 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>size.x-16:px-=1
+	draw_string(font,Vector2(8,y),title,HORIZONTAL_ALIGNMENT_CENTER,size.x-16,px,ink)
+
+func _draw():
+	var active:=has_focus() or inspected
+	var tone:Color=Deck.GOLD if active else Deck.AQUA if is_hovered() else Deck.LINE
+	var panel:=Rect2(Vector2.ZERO,size)
+	draw_style_box(Deck.frame(Deck.SELECTED if active else Deck.SURFACE,tone,0,0,15,2),panel)
+	var art:=Rect2(7,7,size.x-14,77)
+	draw_style_box(Deck.frame(Deck.BG,Color.TRANSPARENT,0,0,11,0),art)
+	var c:=art.get_center()
+	draw_circle(c,34,Color(tone,.09))
+	for i in [-1,1]:
+		draw_line(c+Vector2(39*i,0),c+Vector2((art.size.x*.5-8)*i,0),Color(tone,.5),1.5)
+	if face:draw_texture_rect(face,Rect2(c-Vector2.ONE*32,Vector2.ONE*64),false)
+	caption(item_title,106,18,Deck.INK)
+	caption(game,126,14,Deck.MUTED)
+	caption(condition if condition!="" else price+" Sparks",153,17,Deck.GOLD if condition=="" else Deck.AQUA)

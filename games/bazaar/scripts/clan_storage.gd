@@ -111,7 +111,9 @@ func inventory() -> void:
 	host.button(line,"Leave",close,"back")
 	host.button(line,"Clan storage",stores,"cargo",Deck.GOLD)
 
+var research_origin:="industry"
 func research() -> void:
+	if host.page!="research":research_origin=host.page
 	host.card("research","Clan research","scan")
 	headline=Goods.balances(host.stack)
 	entries=[]
@@ -131,7 +133,7 @@ func research() -> void:
 				Goods.text(chips,"",16)
 			entries.append({"button":tile.button,"info":info,"effect":desc,"state":state,"cost":chips})
 	var line:HBoxContainer=host.settlement.row()
-	host.button(line,"Back",host.settlement.industry,"back")
+	host.button(line,"Back",back,"back")
 	host.button(line,"Clan storage",stores,"cargo")
 	refresh()
 
@@ -256,5 +258,8 @@ func back() -> void:
 	match host.page:
 		"receiver":close()
 		"stores":host.menu()
-		"research":host.settlement.industry()
+		"research":
+			if research_origin=="menu":host.menu()
+			elif research_origin=="stores":stores()
+			else:host.settlement.industry()
 		"amount":cancel_amount()

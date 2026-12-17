@@ -25,17 +25,11 @@ func row() -> HBoxContainer:
 
 func districts() -> void:
 	host.card("districts","Territory","chart")
-	var names:=DOMES if orbital() else ISLES
 	var linked:bool=int(host.clan.projects)&1!=0
-	host.label_in(host.stack,"Transit online   ·   or walk over the bridges" if linked else "Reach each site on foot via its bridge.",15)
-	for i in 4:
-		var style:int=host.plan.sites[i]
-		var line:=row()
-		var b:Button=host.button(line,Plan.PORTS[i]+"    ·    "+names[style],options.bind(i),host.clan.terrain if style else "plus")
-		b.disabled=not editable()
-		if linked and style:host.button(line,"Travel",travel.bind(i),"jump",Deck.GOLD)
+	host.label_in(host.stack,"Choose a site to manage its bridge." if editable() else ("Choose a connected site to travel." if linked else "Follow the bridges to visit connected sites."),15)
+	preload("clan_hub.gd").territory(self)
 	var views:=SKIES if orbital() else COAST
-	if editable():host.button(host.stack,"Sky    ·    "+views[int(host.clan.vista)],change_view,"camera",Deck.LILAC)
+	if editable():host.button(host.stack,"Sky    ·    "+views[clampi(int(host.clan.get("vista",0)),0,views.size()-1)],change_view,"camera",Deck.LILAC)
 	host.button(host.stack,"Back",host.menu,"back")
 
 func options(i:int) -> void:
@@ -58,7 +52,7 @@ func change_view() -> void:
 	host.card("view","Sky","camera")
 	for i in 3:
 		var b:Button=host.button(host.stack,(SKIES if orbital() else COAST)[i],host.save_plan.bind(host.plan.rows,"view",host.plan.sites,i),"camera",Deck.LILAC)
-		b.disabled=i==host.clan.vista
+		b.disabled=i==host.clan.get("vista",0)
 	host.button(host.stack,"Back",districts,"back")
 
 func connect_site(style:int) -> void:

@@ -195,17 +195,18 @@ func finish_queued() -> bool:
 	if not queued_refresh or not visible:return false
 	queued_refresh=false;refresh();return true
 func checkout(args: Dictionary) -> void:
+	if resolve_needed and args.get("action") not in ["resolve","inventory"]:return
 	if loading or not client.checkout(args):return
 	receipt_message = "";status="Review in OctoFox OS…";loading=true
 	render()
 
 func can_trade() -> bool:
-	return client.has_checkout and world_data.get("payments_available",false) and not loading
+	return client.has_checkout and world_data.get("payments_available",false) and not loading and not resolve_needed
 
 func failed(method: String, reason: String) -> void:
 	if method=="bazaar.checkout":
 		loading=false
-		resolve_needed=reason=="checkout_pending" or (resolve_needed and reason=="review_cancelled")
+		resolve_needed=resolve_needed or reason=="checkout_pending"
 		receipt_message={"review_cancelled":"Cancelled","checkout_busy":"Another checkout is open","checkout_pending":"Payment pending","insufficient_sparks":"Not enough Sparks","place_changed":"Rental terms changed","listing_changed":"This item is no longer offered at that price","already_owned":"Already in your collection","offer_changed":"Stock changed · check the new price"}.get(reason,reason.replace("_"," ").capitalize())
 		if visible:refresh()
 		return
@@ -221,9 +222,10 @@ func received(method: String, value: Dictionary) -> void:
 	# exact open/switch generation, not just the same page name after reopening.
 	if method=="bazaar.checkout":
 		loading=false
-		resolve_needed=false
 		if value.get("viewed",false):
+			# An inventory visit cannot settle a previous purchase.
 			receipt_message="";refresh();return
+		resolve_needed=false
 		receipt_message={"rent":"Stall and keeper are ready","list":"Item listed","buy":"Item delivered to your profile","build":"Island counter built","weekly":"Weekly rent saved","withdraw":"Returned to your bag","reprice":"Asking price updated"}.get(value.get("action",""),"Purchase resolved")
 		if page in ["clothes","store","decorator"]:
 			if value.get("action","")=="store":
@@ -283,8 +285,8 @@ func render() -> void:
 	hint.tooltip_text=status
 	hint.visible=not status.is_empty()
 	find_child("Retry",true,false).visible=hint.visible and not loading
-	find_child("Resolve",true,false).visible=resolve_needed and client.has_checkout and not loading and page in ["clothes","store","decorator"]
-	inspector.visible=office or page=="goods" and not server_items.is_empty()
+	find_child("Resolve",true,false).visible=resolve_needed and client.has_checkout and not loading and page!="places"
+	inspector.visible=office or page in ["goods","mine"] and not server_items.is_empty()
 	inspector.custom_minimum_size.x=207 if page=="goods" else 250
 	stock_actions.visible=page=="goods" and client.has_checkout
 	tabs.visible=office or service=="curios"
@@ -335,27 +337,34 @@ func render_store() -> void:
 		var description:=str(offer.title)
 		var tile:=button(description,checkout.bind(order),content)
 		var key:="tea" if service=="tea" else ("island" if offer.kind=="scene" else "cargo")
-		Deck.button(tile,key,Deck.AQUA)
+		var tone:Color={"tea":Deck.GOLD,"island":Deck.LILAC,"cargo":Deck.AQUA}[key]
+		Deck.button(tile,"",tone)
 		tile.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		tile.clip_text=true;tile.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		var price:="Owned" if offer.get("owned",false) else "%d Sparks"%int(order.price)
 		var effects:="    ".join(benefits)
-		tile.custom_minimum_size.y=58 if effects!="" else 48
+		tile.custom_minimum_size.y=76 if effects!="" else 66
 		tile.tooltip_text=description+"   "+price+("   "+effects if effects!="" else "")
 		for state in ["normal","hover","pressed","hover_pressed","disabled"]:
 			var skin:=tile.get_theme_stylebox(state)
-			skin.content_margin_right=125
+			skin.content_margin_left=69;skin.content_margin_right=132
 			if effects!="":skin.content_margin_bottom=22
-		tile.draw.connect(_stock_info.bind(tile,price,effects))
+		tile.draw.connect(_stock_info.bind(tile,price,effects,key,tone))
 		tile.disabled=loading or resolve_needed or offer.get("owned",false) or not client.has_checkout or not store_open
 		tile.set_meta("service_key","store-"+str(offer.id))
 		if not tile.disabled and not focus_after:focus_after=tile
 	if content.get_child_count()==(1 if service=="tea" else 0):content.add_child(text("No stock today.",17))
 
-func _stock_info(tile:Button,price:String,effects:String) -> void:
+func _stock_info(tile:Button,price:String,effects:String,key:String,tone:Color) -> void:
 	var font:=tile.get_theme_font("font")
-	tile.draw_string(font,Vector2(tile.size.x-121,tile.size.y*.5+5),price,HORIZONTAL_ALIGNMENT_RIGHT,106,16,Deck.MUTED if tile.disabled else Deck.GOLD)
-	if effects!="":tile.draw_string(font,Vector2(41,tile.size.y-10),effects,HORIZONTAL_ALIGNMENT_LEFT,tile.size.x-46,14,Deck.AQUA)
+	var y:=tile.size.y*.5
+	if tile.disabled:tone=Deck.MUTED
+	tile.draw_circle(Vector2(33,y),23,Color(tone,.15))
+	Deck.Icons.draw(tile,key,Vector2(33,y),29,tone)
+	var tag:=Rect2(tile.size.x-125,y-17,112,34)
+	tile.draw_style_box(Deck.frame(Deck.BG,Color(tone,.42),0,0,12),tag)
+	tile.draw_string(font,tag.position+Vector2(0,23),price,HORIZONTAL_ALIGNMENT_CENTER,112,16,Deck.MUTED if tile.disabled else Deck.GOLD)
+	if effects!="":tile.draw_string(font,Vector2(69,tile.size.y-15),effects,HORIZONTAL_ALIGNMENT_LEFT,tile.size.x-194,14,Deck.AQUA)
 
 func render_island() -> void:
 	var row:=place()
@@ -394,6 +403,16 @@ func render_places() -> void:
 		marker.add_theme_font_size_override("font_size",14)
 		marker.toggle_mode=true
 		marker.set_meta("service_key","slot-%d"%slot)
+		var place_index:int=world_data.get("places",[]).find_custom(func(item):return int(item.get("slot",0))==slot)
+		if place_index>=0:
+			var listing:Dictionary=world_data.places[place_index]
+			var tenant=listing.get("tenant_id")
+			var ink:=Deck.MUTED
+			if tenant!=null:ink=Deck.GOLD if tenant==world_data.get("player_id") else Deck.LILAC
+			elif listing.get("weekly_price")!=null:ink=Deck.AQUA
+			marker.add_theme_color_override("font_color",ink)
+			marker.get_theme_stylebox("normal").border_color=ink
+			marker.tooltip_text="Stall %02d"%slot+"   ·   "+(str(listing.get("tenant_name","Occupied")) if tenant!=null else ("%d Sparks / week"%int(listing.weekly_price) if listing.get("weekly_price")!=null else "Rent unavailable"))
 		marker.focus_entered.connect(select_place.bind(slot))
 		markers[slot]=marker
 		if slot==selected:focus_after=marker
@@ -413,6 +432,9 @@ func select_place(slot: int) -> void:
 	detail.add_child(text(terms,19))
 	if not row.is_empty():
 		detail.add_child(text("Occupied" if row.get("tenant_id")!=null else "Available" if row.get("weekly_price")!=null else "Rent not set",15))
+	if row.get("tenant_name"):
+		var owner:=text(str(row.tenant_name),17,Deck.INK)
+		Deck.heading(owner,"user",Deck.LILAC,20);detail.add_child(owner)
 	if row.get("expires_at")!=null:detail.add_child(text("Until "+str(row.expires_at),14))
 	detail.add_child(text("%d Sparks per seller, per rental"%int(world_data.seller_price) if world_data.has("seller_price") else "Seller fee unconfirmed",15))
 	if row.get("tenant_id")!=null:
@@ -420,8 +442,15 @@ func select_place(slot: int) -> void:
 	elif world_data.get("owner_id")!=null and world_data.owner_id==world_data.get("player_id"):
 		detail.add_child(text("You manage this market.",15))
 	else:
-		button("Choose seller  ›",func():switch("sellers"),detail).disabled=not can_trade() or row.get("weekly_price")==null
-	if world_data.get("checkout_pending",false):
+		var ready:bool=row.get("weekly_price")!=null and world_data.get("seller_price")!=null and row.has("revision")
+		if ready:
+			var total:=text("%d Sparks total"%[int(row.weekly_price)+int(world_data.seller_price)],20,Deck.GOLD)
+			total.add_theme_stylebox_override("normal",Deck.frame(Deck.SURFACE,Deck.LINE,12,7))
+			detail.add_child(total)
+		var pick:=button("Choose seller",func():switch("sellers"),detail)
+		Deck.button(pick,"user",Deck.GOLD)
+		pick.disabled=not can_trade() or not ready
+	if resolve_needed:
 		button("Resolve last checkout",func():checkout({"action":"resolve"}),detail).disabled=not client.has_checkout or loading
 
 func render_sellers() -> void:
@@ -451,7 +480,11 @@ func select_seller(index: int) -> void:
 	var row := place()
 	var weekly = row.get("weekly_price")
 	var fee = world_data.get("seller_price")
-	var offered := not price.begins_with("Price unavailable") and weekly != null and fee != null
+	var offered:bool=weekly!=null and fee!=null and row.has("revision") and seller_offers.any(func(entry):return entry.get("id")==SELLERS[seller] and entry.get("price")!=null and int(entry.price)==int(fee))
+	if offered:
+		detail.add_child(text("Stall %02d    ·    %d + %d Sparks"%[selected,int(weekly),int(fee)],15,Deck.AQUA))
+	elif fee!=null and not seller_offers.is_empty():
+		detail.add_child(text("Check the latest rental terms.",15,Deck.ROSE))
 	var keeper: String=SELLERS[index]
 	var caption := "Rent with "+str(NAMES[index])
 	if offered:caption+=" · %d Sparks"%(int(weekly)+int(fee))
@@ -461,11 +494,21 @@ func render_goods() -> void:
 	var mine := page=="mine"
 	var counter := place()
 	var tenant: bool = counter.get("tenant_id")!=null and counter.get("tenant_id")==world_data.get("player_id")
-	content.add_child(text("YOUR LISTINGS" if mine else "ON THE COUNTER",14,Color("eac581")))
+	var legend:=text("YOUR LISTINGS" if mine else "ON THE COUNTER",15,Deck.GOLD)
+	if not server_items.is_empty():legend.text+="    /    %d"%server_items.size()
+	Deck.heading(legend,"cargo" if mine else "market",Deck.GOLD,21)
+	content.add_child(legend)
 	var recent=counter.get("recent_sale")
 	if tenant and recent is Dictionary:
 		content.add_child(text("Last sale · %s · +%d Sparks"%[recent.title,int(recent.price)],16,Color("ffcf83")))
-	var offers := VBoxContainer.new()
+	var offers := GridContainer.new()
+	offers.add_theme_constant_override("v_separation",9)
+	offers.add_theme_constant_override("h_separation",9)
+	var fit_columns:=func():
+		var count:=clampi(int((shelf.size.x-10)/171.),1,4)
+		offers.columns=count if not server_items.is_empty() else 1
+	offers.resized.connect(fit_columns)
+	fit_columns.call()
 	offers.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	content.add_child(offers)
 	if page=="goods" and client.has_checkout:
@@ -504,7 +547,8 @@ func render_goods() -> void:
 		tile.item_title=str(info.get("title","Item"))
 		tile.game=str(info.get("game",""))
 		tile.face=Goods.illustration(info)
-		tile.price="✦ %d"%int(offer.price) if offer.has("price") else "—"
+		tile.price="%d"%int(offer.price) if offer.has("price") else "—"
+		tile.condition={"sold":"Sold","withdrawn":"Returned"}.get(offer.get("state",""),"")
 		tile.tooltip_text=tile.item_title
 		tile.accessibility_name=tile.item_title+" · "+tile.price+" Sparks"
 		tile.set_meta("service_key","listing-%s"%offer.get("id",i))
@@ -549,10 +593,14 @@ func inspect_good(index: int, offers: Control) -> void:
 	for fact in info.get("facts",[]):
 		detail.add_child(text("%s  ·  %s"%[fact.label,fact.value],15))
 	detail.add_child(HSeparator.new())
-	if offer.has("price"):detail.add_child(text("✦ %d Sparks"%int(offer.price),20,Color("ffd589")))
+	if offer.has("price"):
+		var value:=text("%d Sparks"%int(offer.price),21,Deck.GOLD)
+		value.add_theme_stylebox_override("normal",Deck.frame(Deck.SURFACE,Deck.LINE,10,6))
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		detail.add_child(value)
 	if may_buy(offer):
 		if receipt_message.is_empty():note.text="Review purchase" + ("     /     Test Sparks" if not client.endpoint_override.is_empty() else "")
-		button("Buy",func():buy_good(offer),detail)
+		Deck.button(button("Buy",func():buy_good(offer),detail),"bag",Deck.GOLD)
 	elif page=="mine" or offer.get("seller_id")!=null and offer.get("seller_id")==world_data.get("player_id"):
 		if offer.get("state")=="sold":
 			detail.add_child(text("Sold for %d Sparks"%int(offer.price),18,Color("ffda89")))
@@ -562,7 +610,7 @@ func inspect_good(index: int, offers: Control) -> void:
 			for action in ["reprice","withdraw"]:
 				var offer_action: String=action
 				var edit:=button("Change price" if action=="reprice" else "Take back",func():checkout({"action":offer_action,"slot":selected,"listing_id":offer.id,"revision":offer.revision,"price":offer.price}),detail)
-				edit.disabled=loading or (action=="reprice" and not can_trade())
+				edit.disabled=loading or resolve_needed or (action=="reprice" and not can_trade())
 		else:detail.add_child(text("Your listing",15))
 
 # A preview can work offline. Only a live quote can ever reach checkout.
@@ -636,8 +684,10 @@ func render_clothes() -> void:
 		part.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		part.clip_text=true
 		part.tooltip_text="Try next "+slot.to_lower()
+		Deck.button(part,"wardrobe" if slot in ["Top","Bottom"] else "refresh",Deck.AQUA,5)
 		var buy:=button("",purchase_garment.bind(slot),pair)
 		buy.set_meta("service_key","buy-"+slot)
+		Deck.button(buy,"",Deck.GOLD,7)
 		for b in [part,buy]:
 			b.add_theme_font_size_override("font_size",14)
 			b.custom_minimum_size.y=36
@@ -658,9 +708,9 @@ func render_clothes() -> void:
 		tile.pressed.connect(func():tile.set_pressed_no_signal(true))
 		tile.focus_entered.connect(choose)
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size.y=58
+		tile.custom_minimum_size.y=86
 		tile.icon=preload("res://scripts/catalogue_art.gd").LOOKS[key]
-		tile.add_theme_constant_override("icon_max_width",45)
+		tile.add_theme_constant_override("icon_max_width",69)
 		tile.add_theme_font_size_override("font_size",15)
 		tile.expand_icon=true
 		if fitting_look==Garment.full_set(key):focus_after=tile

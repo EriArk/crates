@@ -6,6 +6,7 @@ signal return_requested
 # still owns its window when launched directly from OctoFox.
 var embedded:=false
 const Deck=preload("res://addons/traineros/deck_ui.gd")
+const Hub=preload("clan_hub.gd")
 const Plan=preload("ground_plan.gd")
 var client=preload("clan_client.gd").new()
 var plan:=Plan.new()
@@ -240,16 +241,11 @@ func menu() -> void:
 	if not walker:return
 	if editor:editor.finish()
 	card("menu",clan.name,clan.terrain)
-	label_in(stack,"%s    ·    %d members    ·    %d / %d pieces"%[role.capitalize(),crew.size(),plan.rows.size(),Plan.LIMIT])
-	button(stack,"Explore",walk,"play")
 	if clan.has("sites"):
-		var tools:=settlement.row()
-		if role in ["owner","builder"]:button(tools,"Build",func():build(current_slot()),"work",Deck.GOLD)
-		button(tools,"Territory",settlement.districts,"chart")
-		var work:=settlement.row()
-		button(work,"Crew & projects",settlement.industry,"assigned",Deck.LILAC)
-		if clan.has("supplies"):button(work,"Clan storage",storage.stores,"cargo",Deck.GOLD)
-	elif role in ["owner","builder"]:button(stack,"Build",build,"work",Deck.GOLD)
+		Hub.menu(self)
+		return
+	button(stack,"Explore",walk,"play")
+	if role in ["owner","builder"]:button(stack,"Build",build,"work",Deck.GOLD)
 	button(stack,"Members",roster,"user")
 	if role=="owner":button(stack,"New invitation",ask.bind("invite"),"ticket")
 	else:button(stack,"Leave clan",confirm_change.bind("leave","",clan.name),"minus",Deck.ROSE)
@@ -262,17 +258,12 @@ func respawn() -> void:
 
 func roster() -> void:
 	card("roster","Members    ·    "+str(crew.size()))
-	var scroll:=ScrollContainer.new();stack.add_child(scroll)
-	scroll.follow_focus=true;scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y=minf(crew.size()*42,250)
-	var rows:=VBoxContainer.new();scroll.add_child(rows);rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for m in crew:
-		var b:=button(rows,str(m.name).left(19)+"    ·    "+m.role,manage.bind(m),"user")
-		b.clip_text=true;b.disabled=role!="owner" or m.player_id==player
-	button(stack,"Back",menu,"back")
+	Hub.roster(self)
 
 func manage(m:Dictionary) -> void:
-	card("manage",m.name)
+	if role!="owner" or m.player_id==player:return
+	card("manage",m.name,"friends")
+	label_in(stack,"Current access    ·    "+m.role.capitalize(),17,Hub.ROLE_COLORS.get(m.role,Deck.AQUA))
 	var op:="demote" if m.role=="builder" else "promote"
 	button(stack,"Remove build access" if op=="demote" else "Allow building",ask.bind(op,{"target":m.player_id}),"work")
 	button(stack,"Transfer ownership",confirm_change.bind("transfer",m.player_id,m.name),"user",Deck.GOLD)
@@ -376,7 +367,7 @@ func receive(op:String,data:Dictionary) -> void:
 		elif page=="industry":settlement.industry()
 		elif page in ["view","socket","districts"]:settlement.districts()
 		elif page=="menu":menu()
-	elif op!="status" or (roster_changed and page in ["invite","manage","confirm","roster"]):roster()
+	elif op!="status" or (roster_changed and page in ["invite","manage","confirm","roster","member"]):roster()
 	elif changed:
 		if editor:editor.saved()
 		elif page=="industry":settlement.industry()
@@ -384,7 +375,7 @@ func receive(op:String,data:Dictionary) -> void:
 		elif page=="menu":menu()
 		tell("Updated by another builder. Review before placing.")
 	elif page=="industry":settlement.refresh()
-	elif page=="menu" and roster_changed:menu()
+	elif page=="menu" and (stock_changed or roster_changed):menu()
 
 func copy_invite(code:String) -> void:
 	DisplayServer.clipboard_set(code)
@@ -526,6 +517,7 @@ func _input(event:InputEvent) -> void:
 			"receiver","amount","stores","research":storage.back()
 			"socket","view":settlement.districts()
 			"create","join":welcome()
+			"member","manage":roster()
 			"welcome","retry","loading":depart()
 			_:menu()
 	else:return

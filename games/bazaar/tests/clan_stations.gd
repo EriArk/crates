@@ -25,7 +25,7 @@ func run():
 	space.embedded=true
 	space.return_requested.connect(func():left=true)
 	root.add_child(space)
-	space.set_transit_controls(true)
+	space.set_transit_controls(false)
 	space.clan={"name":"Tide","terrain":"station","projects":1,"capacity":20,"industry":{"shop":1330,"lab":850,"per_unit":240,"cap":4800},
 		"supplies":{"bauxite":7,"magnetite":3,"sunbell":2,"tideflower":0,"starbloom":5,"frame":2,"biogel":1}}
 	space.role="builder"

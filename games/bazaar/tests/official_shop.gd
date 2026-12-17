@@ -94,6 +94,41 @@ func run() -> void:
 	menu.content.get_child(-1).pressed.emit()
 	check(menu.client.last.offer=="meal.steak","Food order")
 	scene.hide_menu()
+	check_counter()
 	print("BAZAAR_SHOP ",JSON.stringify({"failures":failures}))
 	walker.clear_identity("test")
 	await scene.leave_bazaar(0 if failures.is_empty() else 1)
+
+func check_counter()->void:
+	menu.client.has_counter=true
+	menu.show();menu.service="stall";menu.page="mine";menu.selected=2
+	menu.world_data={"player_id":"pilot","payments_available":true,"places":[{"slot":2,"tenant_id":"pilot","species":"Frog"}]}
+	menu.loading=false;menu.resolve_needed=false
+	menu.server_items=[{"id":"sale","state":"listed","seller_id":"pilot","revision":"5","price":65,"presentation":{"title":"Sample"}}]
+	for action in ["reprice","withdraw"]:
+		menu.loading=false;menu.render()
+		check(menu.inspector.visible,"Seller can inspect listings at the counter")
+		var controls:Array=menu.detail.find_children("*","Button",true,false)
+		check(controls.size()==2,"Seller has both actions")
+		if controls.size()!=2:return
+		controls[0 if action=="reprice" else 1].pressed.emit()
+		check(menu.client.last=={"action":action,"slot":2,"listing_id":"sale","revision":"5","price":65},"Review "+action+" with its quote")
+	menu.loading=false;menu.page="goods";menu.server_items[0].seller_id="other"
+	menu.render()
+	var lot:Dictionary=menu.server_items[0]
+	menu.buy_good(lot)
+	check(menu.client.last.action=="buy" and menu.client.last.price==65,"Review exactly one purchase")
+	menu.client.last={}
+	menu.buy_good(lot)
+	check(menu.client.last.is_empty(),"Ignore repeated confirm during review")
+	menu.loading=false;menu.resolve_needed=true;menu.render()
+	check(not menu.may_buy(lot) and menu.find_child("Resolve",true,false).visible,"Recover outstanding receipt first")
+	menu.buy_good(lot)
+	check(menu.client.last.is_empty(),"No retry before receipt")
+	menu.checkout({"action":"inventory"})
+	menu.received("bazaar.checkout",{"viewed":true})
+	check(menu.resolve_needed,"Viewing inventory never resolves a payment")
+	menu.loading=false
+	menu.checkout({"action":"resolve"})
+	check(menu.client.last.action=="resolve","Allow receipt recovery")
+	menu.close()
