@@ -37,6 +37,17 @@ and [Brick Tanks](games/competitive-minigames/tanks/) add shared-road overtaking
 and destructible-cover duels, plus training bots. Both are published native games.
 [Preparation and handoff](games/competitive-minigames/docs/brick-duo-preparation.md).
 
+**New shared-runtime game source:** the competitive arcade branch adds
+[Tower Climber](games/competitive-minigames/tower-climber/),
+[Territory Wars](games/competitive-minigames/territory-wars/),
+[Marble Rush](games/competitive-minigames/marble-rush/),
+[Arrow Arena](games/competitive-minigames/arrow-arena/) and
+[Echo Relay](games/competitive-minigames/echo-relay/). These five are wired into
+the common rules, menus, activity records and tests. They are source previews
+only: no signed release or handheld installation is claimed. [Micro Rally](games/competitive-minigames/micro-rally/)
+adds Copper Coast and Cinder Circuit to quick play; Tower Climber has three
+seeded courses. See the [implementation review](games/competitive-minigames/docs/IMPLEMENTATION_REVIEW_2026-12-04_RU.md).
+
 **Experimental Linux x86_64 / ARM64 downloads:**
 [Session Timer 0.1.0](https://github.com/EriArk/crates/releases/tag/session-timer-v0.1.0)
 and [all game releases](https://github.com/EriArk/crates/releases).
@@ -48,7 +59,7 @@ requires a compatible Platform SDK v1 and architecture-aware Crates helpers.
 
 ## Catalog
 
-- [Games](games/) — [24 competitive mini-games](games/competitive-minigames/) and [interactive game shows](games/game-shows/).
+- [Games](games/) — [25 competitive mini-game projects](games/competitive-minigames/) and [interactive game shows](games/game-shows/).
 - [Widgets](widgets/) — Start Dashboard widgets, including [Music Radio](widgets/music-radio/).
 - [Apps](apps/) — standalone applications.
 - [Extensions](extensions/) — optional integrations and features, including [Ghost Racing](extensions/ghost-racing/).

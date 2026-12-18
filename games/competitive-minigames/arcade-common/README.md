@@ -1,17 +1,24 @@
 # Crates arcade integration
 
-**0.1.2** migrates all eight games to Lobby-first launch. Each package includes
+**Current source set:** fourteen rule-based games are registered in the common
+runtime. This includes the original eight, Button Wars and five additional titles:
+Tower Climber, Territory Wars, Marble Rush, Arrow Arena and Echo Relay. These
+rules, QML boards, activity identities, build entries and test cases are source
+work; no package publication or device acceptance is claimed here.
+
+**Historical 0.1.2 change:** migrated the original eight games to Lobby-first launch. Each package includes
 `traineros-activity.json`; the game attaches to the SDK after its first frame.
 Registration keeps the solo menu intact, and only an admitted `network.ready`
 starts the online match. Protocols and game rules are unchanged.
 The earlier 0.1.1 repair is recorded in [controls and presentation](../docs/controls-and-presentation.md).
-All eight arcade games and Pocket Artillery use `ControllerInput.h`: left stick,
+All shared-runtime arcade games and Pocket Artillery use `ControllerInput.h`: left stick,
 D-pad, semantic actions, focus neutralisation and stable controller seats.
 The touch panel is optional and returns on touch; hardware input hides it.
 Virtual SDL-device tests exercise this path; physical handheld acceptance remains separate.
 
 Shared support for **Pong**, **Snake Arena**, **Light Cycles**, **Falling Blocks**,
-**Minesweeper Race**, **Chain Reaction**, **Brick Racing** and **Brick Tanks**. Each game owns
+**Minesweeper Race**, **Chain Reaction**, **Brick Racing**, **Brick Tanks**,
+**Button Wars**, **Tower Climber**, **Territory Wars**, **Marble Rush**, **Arrow Arena** and **Echo Relay**. Each game owns
 its rules in `src/`, its board in `ui/`, and its own icon and package. The common
 code supplies the menu, two-player controls, SDK connection and match lifecycle.
 Pocket Artillery retains its own rules and SDK client; `ArcadeBridge` reuses its GPL SDK client with
@@ -45,8 +52,10 @@ pointer/touch checks do not establish physical controller or handheld acceptance
 ## Network contract
 
 Requires SDK v1 `lobby.activity` and `network.records`. App IDs are
-`art.abysstail.<game-id>` and protocols `<game-id>.2`; game IDs are `pong`,
-`snake-arena`, `light-cycles`, `falling-blocks`, `minesweeper-race`, `chain-reaction`, `mini-racing`, `tanks`. Missing capabilities return to the menu with a
+`art.abysstail.<game-id>`. Protocols are `<game-id>.2` for Pong, Snake Arena,
+Light Cycles, Falling Blocks, Minesweeper Race, Chain Reaction, Territory Wars,
+Marble Rush, Arrow Arena and Echo Relay. Brick Racing, Brick Tanks, Button Wars
+and Tower Climber use `.3` for their current state schemas. Missing capabilities return to the menu with a
 readable explanation and leave offline modes available.
 
 The organizer computes the authoritative match at approximately 30 ticks/second.
@@ -87,8 +96,8 @@ python3 games/competitive-minigames/arcade-common/package.py pong build/arcade/p
 ```
 
 Repeat packaging with the desired game ID. Each package contains a
-separate executable, icon, instructions and screenshot. The matching source archive
-contains the common code plus all eight rule implementations and can be rebuilt
+separate executable, icon, instructions and available preview art. The matching source archive
+contains the common code plus all fourteen rule implementations and can be rebuilt
 with `cmake -S arcade -B build -DARCADE_GAMES=pong` (or another game ID). Native Linux
 ELF x86_64/aarch64 is supported by the packager; it does not cross-compile or certify ARM.
 Packages reuse host Qt/SDL. `Experimental` / `untested` records contain future release

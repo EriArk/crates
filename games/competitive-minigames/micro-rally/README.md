@@ -1,5 +1,9 @@
 # Micro Rally
 
+The development branch adds [two quick-play tracks](docs/NEW_TRACKS.md): Copper
+Coast and Cinder Circuit. They are source-only and are not part of published
+Micro Rally 0.1.3.
+
 **Micro Rally 0.1.3:** [скорость, пространственный прицел, три жизни во всех
 режимах и оптимизация больших трасс](docs/DRIVING_COMBAT_PERFORMANCE.md).
 Опубликована в Crates и установлена на Odin 2 / Flip2 без запуска игры;

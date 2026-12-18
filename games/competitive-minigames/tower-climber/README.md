@@ -1,13 +1,21 @@
 # Tower Climber
 
-A competitive vertical platform-climbing game, in the spirit of Icy Tower.
+![Tower Climber design preview, not a captured build](docs/play.png)
 
-Part of the [Competitive Mini-Games](../) collection for TrainerOS.
+Climb a seeded tower of narrow ledges. Each round chooses **Skyline Lift**,
+**Switchback Ridge**, or **Corkscrew Spire**. Steer left or right, jump with
+**A / TAP**, and reach the 1,550-unit summit before your rival. A fall returns
+you to a safe ledge near the bottom of the visible course. A practice bot aims
+for the next ledge on the same course.
 
-The plan is for this game to have its **own Fluxer-connected community**, auto-filled lobby information where possible, and access to relevant multiplayer/social information in the game itself.
+Play against the bot, pass two local controllers/touch areas, or enter an admitted
+two-player TrainerOS Lobby match. The host simulates the course through the
+existing reliable arcade protocol. No persistent progress, rewards, or ranked
+results are attached. Physical controls and device performance remain unverified.
 
-Tournaments, rankings, and ratings are potential future ecosystem features.
+Build and packaging use the [shared arcade instructions](../arcade-common/README.md).
+The board preview is an illustration, not a captured running build.
 
-**Status:** Initial idea; detailed gameplay and implementation will be discussed later.
-
-See [docs/idea.md](docs/idea.md).
+The source implementation is experimental: it is not packaged or published, and
+physical-controller behavior and device performance have not been accepted.
+Course details and the source-only protocol update are in [COURSES.md](docs/COURSES.md).

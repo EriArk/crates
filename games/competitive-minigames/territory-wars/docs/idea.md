@@ -1,12 +1,12 @@
-# Territory Wars — Idea Notes
+# Territory Wars — rules
 
-Players cut off sections of a playfield while avoiding collisions or interception. Win by controlling the greatest area.
+The wrap-around grid has 24 columns by 14 rows. Each player starts with a small
+home patch. Moving into neutral ground claims a tile; rival territory and stone
+blocks stop movement. A dash covers two cells and then recharges. The host
+resolves shared destinations together so neither player gets an ordering edge.
 
-## Planned context
-
-- Compact competitive mini-game for TrainerOS.
-- One community per game.
-- Fluxer/TrainerOS-integrated lobby and in-game social features.
-- Use the same common integration approach as the other competitive mini-games.
-
-**To decide later:** controls, game mechanics, match format, networking, UI, ranking and tournament details. See [shared approach](../../docs/shared-approach.md).
+The first to 80 claimed tiles wins. A 90-second timeout compares owned tiles and
+can draw. Shared one-cell destinations and direct swaps stop both racers for
+that move. The practice bot prefers adjacent unclaimed routes and avoids
+obstacles and opponent territory. This is casual local/hosted play with no
+ranking, currency, or persistent profile record.
