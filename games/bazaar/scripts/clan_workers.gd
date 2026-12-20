@@ -7,7 +7,7 @@ const RESEARCHERS:=["Casual_Female","OldClassy_Male","Witch","Wizard","Birb"]
 
 func assign(model:Node3D,row:Array,index:int) -> void:
 	var choices:=MECHANICS if row[0]=="shop" else RESEARCHERS
-	var actor:=figure(choices[row[4]],Vector3.ZERO,.48,index)
+	var actor:=figure(choices[row[4]],Vector3.ZERO,.48,-1,"clan/%s/%s/%s/%s"%[row[0],row[1],row[2],row[4]])
 	actor.node.reparent(model,false)
 	actor.node.position=Vector3(-.9,0,.23)
 	actor.node.rotation.y=PI

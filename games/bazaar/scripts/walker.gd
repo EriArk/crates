@@ -11,6 +11,8 @@ var crouch_toggle := false
 var jump_requested := false
 var touch_sprint := false
 var locomotion: Node
+const Garment = preload("res://addons/traineros/avatar_correctives.gd")
+var sundress: Garment
 const Presenter = preload("res://addons/traineros/avatar_presenter.gd")
 signal footfall(at: Vector3, speed: float, crouched: bool)
 var stride_progress := 0.0
@@ -97,6 +99,10 @@ func appearance(description: Dictionary) -> void:
 	visual=replacement;anchor.add_child(visual);fallback.hide()
 	locomotion=Locomotion.new();add_child(locomotion)
 	if not locomotion.bind(visual):locomotion.queue_free();locomotion=null
+	elif "sundress" in worn_items or "sundress-skirt" in worn_items:
+		sundress=Garment.new()
+		sundress.bind(visual,locomotion.target,true)
+		sundress.apply()
 	camera_scale=1.8*clampf(visual.eye_height/0.8,0.85,1.15);update_camera_size()
 	identity_changed.emit("Your OctoFox OS character")
 	print("Bazaar profile character ready")
@@ -105,6 +111,7 @@ func clear_identity(_reason: String) -> void:
 	startup_resolved=true
 	appearance_hash=""
 	worn_items.clear()
+	sundress=null
 	if is_instance_valid(locomotion):remove_child(locomotion);locomotion.queue_free()
 	locomotion=null
 	if is_instance_valid(visual):
@@ -244,6 +251,7 @@ func _physics_process(delta: float) -> void:
 	if seated:_pose_on_seat(delta)
 	elif not fitting_pose and is_instance_valid(locomotion):
 		locomotion.advance(delta,motor.actual_speed,input_enabled,motor.crouched,is_on_floor(),motor.gait)
+	if sundress and not fitting_pose:sundress.apply(delta)
 	update_camera_size()
 
 	# Keep the collision probe centered on the body in X/Z. Only the height and

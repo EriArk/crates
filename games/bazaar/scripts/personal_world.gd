@@ -63,7 +63,7 @@ func update_showcases(places: Array) -> void:
 	var layout:=stall_layout(1)
 	destinations.append({"title":"Browse island counter","position":layout.approach,"service":"stall","slot":1})
 	if row.get("species") in island_figures.SPECIES:
-		island_keeper=island_figures.figure(row.species,layout.seller,.45).node
+		island_keeper=island_figures.figure(row.species,layout.seller,.45,-1,island_figures.keeper_key(row.species,int(row.get("slot",1)))).node
 		island_keeper.rotation.y=PI/2
 	island_goods=Node3D.new();add_child(island_goods)
 	island_goods.position=COUNTER+Vector3(.72,1.02,0)

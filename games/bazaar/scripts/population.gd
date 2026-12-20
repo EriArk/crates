@@ -4,19 +4,20 @@ extends Node3D
 const ACTIVE_DISTANCE := 52.0
 const GREETING_SPEED := 0.65
 const VISIBLE_DISTANCE := 64.0
+const Citizen = preload("res://addons/traineros/chubriki/citizen.gd")
 const HUMAN_SPECIES := ["Casual_Female","Casual_Male","Chef_Female","Kimono_Female","OldClassy_Male","Wizard","Witch"]
 const SKIN_TONES := [Color("efc5a5"),Color("dba47d"),Color("bb805a"),Color("925d40"),Color("68432f")]
 const SPECIES := {
 	"Dino": preload("res://assets/residents/Dino.glb"),
 	"Frog": preload("res://assets/residents/Frog.glb"),
 	"Birb": preload("res://assets/residents/Birb.glb"),
-	"Casual_Female": preload("res://assets/residents/Casual_Female.glb"),
-	"Casual_Male": preload("res://assets/residents/Casual_Male.glb"),
-	"Chef_Female": preload("res://assets/residents/Chef_Female.glb"),
-	"Kimono_Female": preload("res://assets/residents/Kimono_Female.glb"),
-	"OldClassy_Male": preload("res://assets/residents/OldClassy_Male.glb"),
-	"Wizard": preload("res://assets/residents/Wizard.glb"),
-	"Witch": preload("res://assets/residents/Witch.glb"),
+	"Casual_Female": Citizen,
+	"Casual_Male": Citizen,
+	"Chef_Female": Citizen,
+	"Kimono_Female": Citizen,
+	"OldClassy_Male": Citizen,
+	"Wizard": Citizen,
+	"Witch": Citizen,
 	"Bunny": preload("res://assets/residents/Bunny.glb"),
 	"Yeti": preload("res://assets/residents/Yeti.glb"),
 	"Pigeon": preload("res://assets/residents/Pigeon.glb")
@@ -31,28 +32,26 @@ var ambient_paused := false
 var shared_guests:={}
 var follow_routes:=false
 var decisions := 0.0
-var complexion_materials: Dictionary = {}
 var figure_bounds: Dictionary = {}
 
-func complexion(visual: Node3D, tone: int) -> void:
-	# Surface overrides belong to the instance; vendor materials, mesh/skin data,
-	# clothes and hair are untouched. A small cache bounds material variants.
-	for part in visual.find_children("*","MeshInstance3D",true,false):
-		for surface in part.mesh.get_surface_count():
-			var source = part.mesh.surface_get_material(surface)
-			if not source is StandardMaterial3D or source.resource_name not in ["Skin","Face"]:continue
-			var key := str(source.get_instance_id())+":"+str(tone)
-			if not complexion_materials.has(key):
-				var material: StandardMaterial3D=source.duplicate()
-				material.albedo_color=SKIN_TONES[tone] if source.resource_name=="Skin" else Color("29201e")
-				material.roughness=0.82
-				complexion_materials[key]=material
-			part.set_surface_override_material(surface,complexion_materials[key])
-
-func figure(species: String, at: Vector3, size: float, tone := -1) -> Dictionary:
+func figure(species: String, at: Vector3, size: float, tone := -1, key := "") -> Dictionary:
 	var actor := Node3D.new();add_child(actor);actor.position=at
-	var visual: Node3D=SPECIES[species].instantiate();actor.add_child(visual)
-	if species!="Pigeon":
+	var visual: Node3D
+	if species in HUMAN_SPECIES:
+		# Numeric variants are for cast previews. Live residents have stable keys,
+		# so a guest, refresh or a change of language never recasts a neighbour.
+		if key.is_empty():key="sample/"+species
+		var skin:Color=SKIN_TONES[posmod(tone,SKIN_TONES.size())] if tone>=0 else Color.TRANSPARENT
+		var resident:=Citizen.new()
+		actor.add_child(resident)
+		resident.build("bazaar/"+key,species,Color.TRANSPARENT,1.50*size/.48,"",false,skin)
+		visual=resident
+		# One metre from sole to crown in the common rig, hats are not height.
+		figure_bounds[species]=AABB(Vector3(-.30,0,-.19),Vector3(.6,1,.38))
+	else:
+		visual=SPECIES[species].instantiate()
+		actor.add_child(visual)
+	if species!="Pigeon" and species not in HUMAN_SPECIES:
 		if not figure_bounds.has(species):
 			var bounds := AABB();var first := true
 			for part in visual.find_children("*","MeshInstance3D",true,false):
@@ -64,15 +63,13 @@ func figure(species: String, at: Vector3, size: float, tone := -1) -> Dictionary
 		# size retains caller variation; 0.48 means a 1.50 m resident.
 		var uniform := (1.50*size/0.48)/maxf(bounds.size.y,0.01)
 		visual.scale=Vector3.ONE*uniform;visual.position.y=-bounds.position.y*uniform
-	else:visual.scale=Vector3.ONE*size
+	elif species=="Pigeon":visual.scale=Vector3.ONE*size
 	var player: AnimationPlayer=visual.find_child("AnimationPlayer",true,false)
-	if species in HUMAN_SPECIES:
-		if tone<0:tone=residents.size()%SKIN_TONES.size()
-		complexion(visual,posmod(tone,SKIN_TONES.size()))
-	# Share the original immutable mesh/skin resources. Only per-instance playback
-	# state changes. Retargeting and SDK avatar bones are deliberately not involved.
-	for clip in ["Idle","Walk","Flying_Idle","Fast_Flying"]:
-		if player.has_animation(clip):player.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
+	# Keep vendor animation handling for the animal population. The shared
+	# Chubrik libraries already carry the correct loop mode for every clip.
+	if species not in HUMAN_SPECIES:
+		for clip in ["Idle","Walk","Flying_Idle","Fast_Flying"]:
+			if player.has_animation(clip):player.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
 	for part in visual.find_children("*","MeshInstance3D",true,false):
 		if part.name=="Carrot":part.hide() # The source's optional weapon prop.
 		part.visibility_range_end=VISIBLE_DISTANCE
@@ -90,7 +87,7 @@ func play(actor: Dictionary, clip: String, speed := 1.0) -> void:
 	player.speed_scale=speed*(GREETING_SPEED if clip=="Wave" else 1.0)
 
 func merchant(species: String, at: Vector3, yaw: float, title: String, detail: String, approach: Vector3) -> void:
-	var actor := figure(species,at,0.49 if species=="Bunny" else 0.53 if species=="Yeti" else 0.48)
+	var actor := figure(species,at,0.49 if species=="Bunny" else 0.53 if species=="Yeti" else 0.48,-1,title)
 	actor.speaker = title
 	counter_staff[approach] = actor
 	actor.node.rotation.y=yaw
@@ -100,7 +97,7 @@ func merchant(species: String, at: Vector3, yaw: float, title: String, detail: S
 	world.destinations.append({"title":"Meet "+title,"detail":detail,"position":approach,"attention":at+Vector3.UP*1.12,"greeting":true,"actor":actor})
 
 func pedestrian(speaker: String, species: String, route: Array[Vector3], start: int, speed: float) -> void:
-	var actor := figure(species,ground(route[start]),0.45 if species=="Bunny" else 0.48 if species=="Yeti" else 0.46)
+	var actor := figure(species,ground(route[start]),0.45 if species=="Bunny" else 0.48 if species=="Yeti" else 0.46,-1,speaker)
 	actor.speaker = speaker
 	actor.merge({"route":route,"next":(start+1)%route.size(),"wait":float(residents.size()%3),"cooldown":0.0,"gesture":0.0,"speed":speed})
 	var direction: Vector3=route[actor.next]-actor.node.position
@@ -147,6 +144,9 @@ func setup(owner_world: Node3D, visitor: Node3D) -> void:
 	merchant("OldClassy_Male",Vector3(270,0.055,-3.45),0,"Vale","Vale handles stall rentals and NPC sellers.",Vector3(270,0,-1.65))
 	update_activity()
 
+static func keeper_key(species:String,slot:int) -> String:
+	return "keeper/%d/%s"%[slot,species]
+
 func apply_stall_sellers(places: Array) -> void:
 	# Server projection only. Losing the account clears this layer; ambient NPCs
 	# never become evidence that a player rented or owns a place.
@@ -162,7 +162,7 @@ func apply_stall_sellers(places: Array) -> void:
 		var at := ground(layout.seller)
 		for ambient in residents:
 			if ambient.route.is_empty() and ambient.node.position.distance_to(at)<0.5:ambient.covered_by_seller=true
-		var actor := figure(species,at,0.49 if species=="Bunny" else 0.53 if species=="Yeti" else 0.48,slot%5)
+		var actor := figure(species,at,0.49 if species=="Bunny" else 0.53 if species=="Yeti" else 0.48,-1,keeper_key(species,slot))
 		actor.slot = slot
 		actor.speaker = "Stall keeper"
 		actor.node.rotation.y=layout.yaw

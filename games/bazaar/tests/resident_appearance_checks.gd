@@ -72,26 +72,29 @@ func run() -> void:
 		check(maximum_step<0.5,"No abrupt vertex jumps at 60 Hz including transitions: "+species)
 		report[species]={"sampled_vertices":vertices.size(),"max_radius_native_units":maximum_radius,"max_frame_step_native_units":maximum_step,"clips":clips,"worst":worst,"scale_changes":scales}
 		actor.node.free()
-	# Every human model uses all tones independently; skin includes hands, Face
-	# contains the original eyes/mouth. Clothes, hair, meshes and skins stay shared.
+	# Cast five tones on the same rig. Face and hands must agree, and none
+	# of the five changes may overwrite the first one's materials.
 	for species in pop.HUMAN_SPECIES:
 		var figures: Array[Dictionary]=[]
-		for tone in pop.SKIN_TONES.size():figures.append(pop.figure(species,Vector3.ZERO,1.0,tone))
+		for tone in pop.SKIN_TONES.size():figures.append(pop.figure(species,Vector3.ZERO,.48,tone))
 		for tone in figures.size():
-			var skin_surfaces := 0;var face_surfaces := 0
-			for part in figures[tone].visual.find_children("*","MeshInstance3D",true,false):
-				for surface in part.mesh.get_surface_count():
-					var original=part.mesh.surface_get_material(surface)
-					var active=part.get_active_material(surface)
-					if original.resource_name=="Skin":
-						skin_surfaces+=1
-						check(active!=original and active.albedo_color.is_equal_approx(pop.SKIN_TONES[tone]),"Independent skin tone: "+species)
-						check(original.albedo_color.r<0.2,"Original vendor skin material unchanged")
-					elif original.resource_name=="Face":
-						face_surfaces+=1;check(active.albedo_color.is_equal_approx(Color("29201e")),"Readable face: "+species)
-					else:check(active==original,"Clothing/hair not recolored: "+species)
-			check(skin_surfaces>0 and face_surfaces>0,"Named skin/face surfaces: "+species)
+			var citizen=figures[tone].visual
+			var first=figures[0].visual
+			var face=citizen.head.get_node("Face")
+			var coat=citizen.rig.get_node(citizen.look.coat)
+			var hands=citizen.rig.get_node("hands_"+citizen.hold)
+			check(citizen.look.skin==pop.SKIN_TONES[tone],"Independent skin tone: "+species)
+			check(face.material_override.get_shader_parameter("skin")==citizen.look.skin,"Face: "+species)
+			check(hands.material_override.get_shader_parameter("skin")==citizen.look.skin,"Hands: "+species)
+			check(coat.mesh==first.rig.get_node(first.look.coat).mesh,"One shared garment mesh: "+species)
+			check(citizen.look.hair_color==first.look.hair_color and citizen.look.main==first.look.main,"No colour leak: "+species)
+			if tone>0:check(coat.material_override!=first.rig.get_node(first.look.coat).material_override,"Instance dye: "+species)
 		for actor in figures:actor.node.free()
+	var key:=pop.keeper_key("Witch",2)
+	var preview:=pop.figure("Witch",Vector3.ZERO,.48,-1,key)
+	var stall:=pop.figure("Witch",Vector3(3,0,8),.45,-1,key)
+	check(preview.visual.look==stall.visual.look,"One keeper from preview to stall")
+	preview.node.free();stall.node.free()
 	var result := {"pass":failures.is_empty(),"failures":failures,"animation_samples":report,"skin_variants_checked":35}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--output="):

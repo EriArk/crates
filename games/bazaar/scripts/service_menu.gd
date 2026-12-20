@@ -737,7 +737,7 @@ func make_preview(species: String) -> void:
 	var container := SubViewportContainer.new();container.custom_minimum_size=Vector2(220,170);container.stretch=true;container.mouse_filter=Control.MOUSE_FILTER_IGNORE;detail.add_child(container)
 	preview=SubViewport.new();preview.size=Vector2i(220,170);preview.own_world_3d=true;preview.transparent_bg=true;container.add_child(preview)
 	preview_population=Population.new();preview.add_child(preview_population);preview_population.set_process(false)
-	var actor: Dictionary=preview_population.figure(species,Vector3.ZERO,0.48,seller%5);preview_actor=actor.node
+	var actor: Dictionary=preview_population.figure(species,Vector3.ZERO,0.48,-1,Population.keeper_key(species,selected));preview_actor=actor.node
 	var light := DirectionalLight3D.new();light.rotation_degrees=Vector3(-35,-30,0);light.light_energy=1.5;preview.add_child(light)
 	var env := WorldEnvironment.new();env.environment=Environment.new();env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color("d9e7e0");env.environment.ambient_light_energy=0.8;preview.add_child(env)
 	view_camera=Camera3D.new();preview.add_child(view_camera);view_camera.position=Vector3(0,1.3,3);view_camera.look_at(Vector3(0,0.9,0));view_camera.fov=38

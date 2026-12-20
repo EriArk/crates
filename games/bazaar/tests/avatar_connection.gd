@@ -3,6 +3,7 @@ extends SceneTree
 const Walker = preload("res://scripts/walker.gd")
 func _initialize() -> void:call_deferred("run")
 func run() -> void:
+	var check_garment:bool="--orchard" in OS.get_cmdline_user_args()
 	var descriptor: Dictionary={}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--descriptor="):descriptor=JSON.parse_string(FileAccess.get_file_as_string(arg.trim_prefix("--descriptor=")))
@@ -38,12 +39,22 @@ func run() -> void:
 			else:break
 			peer.put_data((JSON.stringify({"id":request.id,"result":result})+"\n").to_utf8_buffer())
 		if stage==0 and is_instance_valid(visitor.visual):
+			if check_garment:
+				var dress=visitor.sundress
+				if dress==null or dress._valance==null or not dress._groups.is_empty():
+					push_error("The shared sundress needs its fabric channels only");break
+				visitor.sit(Vector3.UP*.52,0.)
+				dress.apply()
+				visitor.stand()
+				dress.apply(.016)
+				if not dress._sampled or dress._legs.size()!=2:
+					push_error("Failed to sample the hem after sitting");break
 			# Same profile and recipe revision, different resource. The old face must
 			# disappear if the new content fails SDK validation.
 			var changed := descriptor.duplicate()
 			changed.sha256="invalid-fixture"
 			stage=1;peer.put_data((JSON.stringify({"event":"avatar.changed","avatar":changed})+"\n").to_utf8_buffer())
-		elif stage==1 and visitor.visual==null and visitor.fallback.visible and visitor.client.active:
+		elif stage==1 and visitor.visual==null and visitor.sundress==null and visitor.fallback.visible and visitor.client.active:
 			stage=2;peer.put_data((JSON.stringify({"event":"avatar.changed","avatar":descriptor})+"\n").to_utf8_buffer())
 		elif stage==2 and is_instance_valid(visitor.visual):
 			stage=3;peer.put_data((JSON.stringify({"event":"context.revoked"})+"\n").to_utf8_buffer())

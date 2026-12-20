@@ -118,7 +118,7 @@ func _process(delta:float) -> void:
 		var pos:Array=session.poses[peer]
 		var target:=Vector3(pos[0],pos[1],pos[2])
 		if not actors.has(peer):
-			actors[peer]=figures.figure("Casual_Female" if str(peer).hash()%2==0 else "Casual_Male",target,.48)
+			actors[peer]=figures.figure("Casual_Female" if str(peer).hash()%2==0 else "Casual_Male",target,.48,-1,"visitor/"+str(peer))
 			var caption:=Label3D.new()
 			caption.text=session.members[peer];caption.pixel_size=.004;caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			caption.position.y=1.7;caption.visibility_range_end=18;caption.outline_size=6
