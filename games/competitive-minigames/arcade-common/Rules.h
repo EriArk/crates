@@ -6,10 +6,10 @@
 #include <memory>
 
 namespace arcade {
-enum class Kind { Pong, Snake, Cycles, Blocks, Mines, Chain, Racing, Tanks, ButtonWars };
+enum class Kind { Pong, Snake, Cycles, Blocks, Mines, Chain, Racing, Tanks, ButtonWars, TowerClimber, TerritoryWars, MarbleRush, ArrowArena, EchoRelay };
 struct Identity { QString id, title, subtitle, instructions; Kind kind; QString primary, secondary;
     QString protocol() const {
-        return id + ((kind == Kind::ButtonWars || kind == Kind::Racing || kind == Kind::Tanks) ? ".3" : ".2");
+        return id + ((kind == Kind::ButtonWars || kind == Kind::Racing || kind == Kind::Tanks || kind == Kind::TowerClimber) ? ".3" : ".2");
     }
 };
 Identity identity(Kind kind);

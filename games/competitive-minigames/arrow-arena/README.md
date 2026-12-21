@@ -1,17 +1,15 @@
 # Arrow Arena
 
-Small competitive archery arenas.
+![Arrow Arena design preview, not a captured build](docs/play.png)
 
-Part of the [Competitive Mini-Games](../) collection for TrainerOS.
+A compact archery duel: adjust your firing angle, watch the wind, and land
+three hits before your rival. Arrows follow the same deterministic flight rules
+on the organizer and guest.
 
-## Concept
+The shared arcade rules provide a practice bot, two local players and an
+admitted two-seat Lobby match. This is casual play: no ranking, currency,
+persistent profile record or device acceptance is claimed. The image is a
+design preview, not a captured build.
 
-Arena duels with a limited number of arrows that can be picked up and reused.
-
-## Shared integration
-
-This game will follow the [common approach](../docs/shared-approach.md) planned for the collection. It is intended to have its own Fluxer-connected community, auto-filled lobby information where possible, and relevant multiplayer/social information inside the game, with a shared path toward rankings and tournaments.
-
-**Status:** Initial idea only. Specific mechanics and technology will be discussed later.
-
-See [idea notes](docs/idea.md).
+**Controls:** Up raises the angle, Down lowers it, and **Fire** launches an
+arrow. See the [shared build and package instructions](../arcade-common/README.md).

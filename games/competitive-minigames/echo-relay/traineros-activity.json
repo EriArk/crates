@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "app": "art.abysstail.echo-relay",
+  "protocol": "echo-relay.2",
+  "seats": 2
+}

@@ -13,7 +13,10 @@ import tarfile
 base = Path(__file__).resolve().parent.parent
 titles = {'pong': 'Pong', 'snake-arena': 'Snake Arena', 'light-cycles': 'Light Cycles',
           'falling-blocks': 'Falling Blocks', 'minesweeper-race': 'Minesweeper Race', 'chain-reaction': 'Chain Reaction',
-          'mini-racing': 'Brick Racing', 'tanks': 'Brick Tanks', 'button-wars': 'Button Wars'}
+          'mini-racing': 'Brick Racing', 'tanks': 'Brick Tanks', 'button-wars': 'Button Wars',
+          'tower-climber': 'Tower Climber', 'territory-wars': 'Territory Wars',
+          'marble-rush': 'Marble Rush', 'arrow-arena': 'Arrow Arena',
+          'echo-relay': 'Echo Relay'}
 p = argparse.ArgumentParser()
 p.add_argument('game', choices=titles)
 p.add_argument('executable', type=Path)
@@ -32,7 +35,13 @@ if not arch:
 root = base/a.game
 files = {f'bin/{a.game}': binary}
 for name in ('LICENSE', 'README.md', 'icon.svg', 'docs/play.png', 'traineros-activity.json'):
-    files[name] = (root/name).read_bytes()
+    path = root/name
+    if name == 'docs/play.png' and not path.is_file():
+        preview = root/'docs/preview.svg'
+        if preview.is_file():
+            files['docs/preview.svg'] = preview.read_bytes()
+        continue
+    files[name] = path.read_bytes()
 a.output.mkdir(parents=True, exist_ok=True)
 name = f'{a.game}-{a.version}-{arch}.tar.gz'
 archive = a.output/name

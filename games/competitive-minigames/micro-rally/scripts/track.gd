@@ -184,6 +184,8 @@ func build() -> void:
 		pickup_spots.append(points[i]+side*(half_width(i)*0.60)+Vector3.UP*0.8)
 
 func roadside_theme() -> String: return "valley"
+func gate_title() -> String: return "DIRTY VALLEY"
+func gate_color() -> Color: return Color("15636a")
 
 func reset_props(authority: bool) -> void:
 	local_breaks=authority
@@ -342,7 +344,7 @@ func _decorate() -> void:
 		var bend: float=tangents[i].signed_angle_to(tangents[(i+6)%COUNT],Vector3.UP)
 		if absf(bend)>0.36 and not _bridge_segment(i):
 			Furniture.turn_sign(self,i,bend,half_width(i)+2.4)
-	Furniture.gate(self,"DIRTY VALLEY",Color("15636a"))
+	Furniture.gate(self,gate_title(),gate_color())
 
 func _grass_mesh() -> ArrayMesh:
 	# Original opaque geometry: no alpha cards, texture shimmer or downloaded code.
